@@ -1,0 +1,25 @@
+[package]
+name = "tsugi"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Deterministic, AST-aware multi-language code inspector and batch patching engine"
+repository = "https://github.com"
+readme = "README.md"
+keywords = ["ast", "tree-sitter", "refactoring", "cli", "patch"]
+categories = ["command-line-utilities", "development-tools"]
+
+[lib]
+name = "tsugi"
+path = "src/lib.rs"
+
+[[bin]]
+name = "tsugi"
+path = "src/main.rs"
+
+[dependencies]
+tree-sitter = "0.23.2"
+tree-sitter-javascript = "0.23.1"
+tree-sitter-python = "0.23.6"
+tree-sitter-rust = "0.23.3"
+tree-sitter-typescript = "0.23.2"
