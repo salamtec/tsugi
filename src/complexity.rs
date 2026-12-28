@@ -113,4 +113,28 @@ mod tests {
         assert!(check_max_fn_complexity(Path::new("d.ts"), ts_do, 2).is_ok());
         assert!(check_max_fn_complexity(Path::new("d.ts"), ts_do, 1).is_err());
     }
+
+    #[cfg(feature = "lang-go")]
+    #[test]
+    fn scores_go_complexity() {
+        let src = "package p\nfunc f(a, b bool) int { if a && b { return 1 }; return 0 }\n";
+        assert!(check_max_fn_complexity(Path::new("f.go"), src, 2).is_ok());
+        assert!(check_max_fn_complexity(Path::new("f.go"), src, 1).is_err());
+    }
+
+    #[cfg(feature = "lang-c")]
+    #[test]
+    fn scores_c_complexity() {
+        let src = "int f(int a, int b) { if (a || b) { return 1; } return 0; }\n";
+        assert!(check_max_fn_complexity(Path::new("f.c"), src, 2).is_ok());
+        assert!(check_max_fn_complexity(Path::new("f.c"), src, 1).is_err());
+    }
+
+    #[cfg(feature = "lang-cpp")]
+    #[test]
+    fn scores_cpp_complexity() {
+        let src = "int f(int a, int b) { try { if (a && b) return 1; } catch (...) { return -1; } return 0; }\n";
+        assert!(check_max_fn_complexity(Path::new("f.cpp"), src, 5).is_ok());
+        assert!(check_max_fn_complexity(Path::new("f.cpp"), src, 4).is_err());
+    }
 }
