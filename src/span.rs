@@ -27,14 +27,24 @@ fn parse_spec(raw: &str) -> Spec<'_> {
         (Some(o.split(':').next_back().unwrap_or(o).trim()), m)
     });
     tail.split_once(':').map_or(
-        Spec { owner, kind: None, name: tail.trim() },
-
-        |(k, n)| Spec { owner, kind: Some(k.trim()), name: n.trim() },
+        Spec {
+            owner,
+            kind: None,
+            name: tail.trim(),
+        },
+        |(k, n)| Spec {
+            owner,
+            kind: Some(k.trim()),
+            name: n.trim(),
+        },
     )
 }
 
 fn is_trivia_kind(kind: &str) -> bool {
-    matches!(kind, "attribute_item" | "line_comment" | "block_comment" | "decorator" | "comment")
+    matches!(
+        kind,
+        "attribute_item" | "line_comment" | "block_comment" | "decorator" | "comment"
+    )
 }
 
 fn walk_trivia_start(node: Node<'_>, lines: &[&str]) -> usize {
@@ -54,7 +64,9 @@ fn walk_trivia_start(node: Node<'_>, lines: &[&str]) -> usize {
 
 fn node_kind_tag(kind: &str) -> Option<&'static str> {
     match kind {
-        "function_item" | "function_definition" | "function_declaration" | "method_definition" => Some("fn"),
+        "function_item" | "function_definition" | "function_declaration" | "method_definition" => {
+            Some("fn")
+        }
         "struct_item" => Some("struct"),
         "enum_item" | "enum_declaration" => Some("enum"),
         "trait_item" | "interface_declaration" => Some("trait"),
@@ -74,11 +86,16 @@ fn children(node: Node<'_>) -> impl Iterator<Item = Node<'_>> {
 }
 
 fn extract_item_name<'a>(node: Node<'_>, src: &'a str) -> Option<&'a str> {
-    let field = (node.kind() == "impl_item").then_some("type").unwrap_or("name");
+    let field = (node.kind() == "impl_item")
+        .then_some("type")
+        .unwrap_or("name");
     let target = node.child_by_field_name(field)?;
     let raw = src.get(target.start_byte()..target.end_byte())?.trim();
     let base = raw.split('<').next().unwrap_or(raw).trim();
-    base.split("::").last().map(str::trim).filter(|s| !s.is_empty())
+    base.split("::")
+        .last()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
 }
 
 fn build_span(item: Node<'_>, outer: Node<'_>, lines: &[&str], is_py: bool) -> SymbolSpan {
@@ -86,18 +103,16 @@ fn build_span(item: Node<'_>, outer: Node<'_>, lines: &[&str], is_py: bool) -> S
     let header_start = item.start_position().row;
     let end = item.end_position().row + 1;
     let delete_end = usize::from(end < lines.len() && lines[end].trim().is_empty()) + end;
-    let (header_end, body_start, body_end) = item.child_by_field_name("body").map_or(
-        (end, end, end),
-
-        |body| {
-            let (b0, b1) = (body.start_position().row, body.end_position().row);
-            is_py.then_some((b0, b0, end)).unwrap_or((
-                b0 + 1,
-                b0 + usize::from(b1 > b0),
-                b1 + usize::from(b1 == b0),
-            ))
-        },
-    );
+    let (header_end, body_start, body_end) =
+        item.child_by_field_name("body")
+            .map_or((end, end, end), |body| {
+                let (b0, b1) = (body.start_position().row, body.end_position().row);
+                is_py.then_some((b0, b0, end)).unwrap_or((
+                    b0 + 1,
+                    b0 + usize::from(b1 > b0),
+                    b1 + usize::from(b1 == b0),
+                ))
+            });
     SymbolSpan {
         trivia_start,
         header_start,
@@ -129,7 +144,9 @@ fn search_macro_invocation(
     let padded = format!("{}{inner}", "\n".repeat(tt.start_position().row));
     let tree = parse_tree(&padded, tree_sitter_rust::LANGUAGE.into())?;
     let root = tree.root_node();
-    let count = children(root).filter(|c| node_kind_tag(c.kind()).is_some()).count();
+    let count = children(root)
+        .filter(|c| node_kind_tag(c.kind()).is_some())
+        .count();
     let mut span = search_node(root, lines, &padded, spec, owner, false)?;
     (count == 1).then(|| {
         span.outer_start = walk_trivia_start(mac, lines);
@@ -163,10 +180,13 @@ fn search_node(
                 .flatten()
         })
         .or_else(|| {
-            let next_owner = matches!(item.kind(), "impl_item" | "class_definition" | "class_declaration")
-                .then(|| extract_item_name(item, src))
-                .flatten()
-                .or(owner);
+            let next_owner = matches!(
+                item.kind(),
+                "impl_item" | "class_definition" | "class_declaration"
+            )
+            .then(|| extract_item_name(item, src))
+            .flatten()
+            .or(owner);
             children(item).find_map(|c| search_node(c, lines, src, spec, next_owner, is_py))
         })
 }
@@ -174,13 +194,41 @@ fn search_node(
 /// Resolves a symbol specification (e.g., `foo`, `fn:foo`, `Type::method`) to line spans.
 pub fn resolve_symbol_span(src: &str, spec: &str, is_py: bool) -> Result<SymbolSpan, String> {
     let parsed = parse_spec(spec);
-    (!parsed.name.is_empty()).then_some(()).ok_or_else(|| format!("invalid symbol spec '{spec}'"))?;
+    (!parsed.name.is_empty())
+        .then_some(())
+        .ok_or_else(|| format!("invalid symbol spec '{spec}'"))?;
     let lines: Vec<&str> = src.lines().collect();
-    let run = |lang| parse_tree(src, lang).and_then(|t| search_node(t.root_node(), &lines, src, parsed, None, is_py));
+    let run = |lang| {
+        parse_tree(src, lang)
+            .and_then(|t| search_node(t.root_node(), &lines, src, parsed, None, is_py))
+    };
     let found = is_py
         .then(|| run(tree_sitter_python::LANGUAGE.into()))
         .flatten()
-        .or_else(|| (!is_py).then(|| run(tree_sitter_rust::LANGUAGE.into())).flatten())
-        .or_else(|| (!is_py).then(|| run(tree_sitter_typescript::LANGUAGE_TSX.into())).flatten());
+        .or_else(|| {
+            (!is_py)
+                .then(|| run(tree_sitter_rust::LANGUAGE.into()))
+                .flatten()
+        })
+        .or_else(|| {
+            (!is_py)
+                .then(|| run(tree_sitter_typescript::LANGUAGE_TSX.into()))
+                .flatten()
+        });
     found.ok_or_else(|| format!("symbol '{spec}' not found"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn resolves_rust_trivia_and_macro_wrapper() {
+        let src = "/// doc\n#[inline]\npub fn norm(x: i32) -> i32 {\n    x + 1\n}\n";
+        let s = resolve_symbol_span(src, "norm", false).unwrap();
+        assert_eq!((s.trivia_start, s.header_start, s.body_start, s.body_end, s.end), (0, 2, 3, 4, 5));
+        let msrc = "wrap! {\n    pub fn inner() -> i32 {\n        7\n    }\n}\n";
+        let m = resolve_symbol_span(msrc, "inner", false).unwrap();
+        assert_eq!((m.outer_start, m.outer_end), (0, 5));
+    }
 }

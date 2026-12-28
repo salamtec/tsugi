@@ -22,21 +22,36 @@ impl StepExecutor for CoreExec {
     type Step = BatchStep;
     fn rel_path<'a>(&self, step: &'a Self::Step) -> &'a str {
         match step {
-            BatchStep::Op(PatchOp::ReplaceExact { path, .. } | PatchOp::WriteFile { path, .. } | PatchOp::EnsureImport { path, .. }) => path,
+            BatchStep::Op(
+                PatchOp::ReplaceExact { path, .. }
+                | PatchOp::WriteFile { path, .. }
+                | PatchOp::EnsureImport { path, .. },
+            ) => path,
         }
     }
     fn apply(&self, _path: &Path, buf: &str, step: &Self::Step) -> Result<String, String> {
         match step {
-            BatchStep::Op(PatchOp::ReplaceExact { path, old, new, allow_multiple }) => {
+            BatchStep::Op(PatchOp::ReplaceExact {
+                path,
+                old,
+                new,
+                allow_multiple,
+            }) => {
                 let hits = buf.matches(old).count();
-                (hits > 0).then_some(()).ok_or_else(|| format!("Exact snippet not found in {path}"))?;
-                (hits == 1 || *allow_multiple).then_some(()).ok_or_else(|| format!("Ambiguous snippet in {path}: matched {hits} times"))?;
+                (hits > 0)
+                    .then_some(())
+                    .ok_or_else(|| format!("Exact snippet not found in {path}"))?;
+                (hits == 1 || *allow_multiple)
+                    .then_some(())
+                    .ok_or_else(|| format!("Ambiguous snippet in {path}: matched {hits} times"))?;
                 Ok(buf.replace(old, new))
             }
             BatchStep::Op(PatchOp::WriteFile { content, .. }) => Ok(content.clone()),
             BatchStep::Op(PatchOp::EnsureImport { line, .. }) => {
                 let has = buf.lines().any(|ln| ln.trim() == line.trim());
-                Ok(has.then(|| buf.to_string()).unwrap_or_else(|| format!("{line}\n{buf}")))
+                Ok(has
+                    .then(|| buf.to_string())
+                    .unwrap_or_else(|| format!("{line}\n{buf}")))
             }
         }
     }
@@ -48,22 +63,42 @@ fn run_batch_mode(mode: &str, rest: &[String]) -> Result<String, String> {
     while i < rest.len() {
         let cur = rest[i].as_str();
         let has_next = i + 1 < rest.len();
-        (cur == "--workdir" && has_next).then(|| { workdir = PathBuf::from(&rest[i + 1]); i += 2; })
-            .or_else(|| (cur == "--dry-run").then(|| { dry_run = true; i += 1; }))
-            .unwrap_or_else(|| { source = Some(rest[i].clone()); i += 1; });
+        (cur == "--workdir" && has_next)
+            .then(|| {
+                workdir = PathBuf::from(&rest[i + 1]);
+                i += 2;
+            })
+            .or_else(|| {
+                (cur == "--dry-run").then(|| {
+                    dry_run = true;
+                    i += 1;
+                })
+            })
+            .unwrap_or_else(|| {
+                source = Some(rest[i].clone());
+                i += 1;
+            });
     }
     let payload = match source.as_deref() {
         None | Some("-") => {
             let mut buf = String::new();
-            io::stdin().read_to_string(&mut buf).map_err(|e| e.to_string())?;
+            io::stdin()
+                .read_to_string(&mut buf)
+                .map_err(|e| e.to_string())?;
             buf
         }
-        Some(path) => fs::read_to_string(path).map_err(|e| format!("Failed to read {path}: {e}"))?,
+        Some(path) => {
+            fs::read_to_string(path).map_err(|e| format!("Failed to read {path}: {e}"))?
+        }
     };
     check_edition_header(&payload)?;
-    (!payload.contains('\r')).then_some(()).ok_or_else(|| "CR rejected in patch payload".to_string())?;
-    let steps = (mode == "pb1").then(|| parse_stream(&payload, false)).unwrap_or_else(|| parse_stream(&payload, true))?;
-    let count = execute_steps(&workdir, &CoreExec, &steps, dry_run)?;
+    (!payload.contains('\r'))
+        .then_some(())
+        .ok_or_else(|| "CR rejected in patch payload".to_string())?;
+    let steps = (mode == "pb1")
+        .then(|| parse_stream(&payload, false))
+        .unwrap_or_else(|| parse_stream(&payload, true))?;
+    let count = execute_steps(&workdir, &CoreExec, &steps, dry_run, 15)?;
     Ok(format!("{mode} applied ({count} ops)"))
 }
 
@@ -89,8 +124,12 @@ fn run() -> Result<String, String> {
 
 fn main() {
     run().map_or_else(
-
-        |err| { eprintln!("{err}"); std::process::exit(1); },
-        |msg| { (!msg.is_empty()).then(|| println!("{msg}")); },
+        |err| {
+            eprintln!("{err}");
+            std::process::exit(1);
+        },
+        |msg| {
+            (!msg.is_empty()).then(|| println!("{msg}"));
+        },
     );
 }
