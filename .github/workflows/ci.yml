@@ -12,7 +12,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+      - run: cargo clippy --all-targets --all-features -- -D warnings
       - run: cargo test --locked
+      - run: cargo test --locked --all-features
+      - run: RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --all-features
 
   release:
     needs: test

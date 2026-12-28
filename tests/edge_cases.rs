@@ -30,3 +30,24 @@ fn resolves_utf8_comments_and_strings_without_splitting_chars() {
     assert!(joined.contains("pub fn greet()"));
     assert!(joined.contains("кириллица ✨"));
 }
+
+#[test]
+fn resolves_crlf_without_trailing_newline_rust_and_python() {
+    let rs = "pub fn alpha() -> usize {\r\n    42\r\n}";
+    let rs_span = resolve_symbol_span(rs, "alpha", false).unwrap();
+    let rs_lines: Vec<&str> = rs.lines().collect();
+    assert!(
+        rs_lines[rs_span.header_start..rs_span.end.min(rs_lines.len())]
+            .join("\n")
+            .contains("42")
+    );
+
+    let py = "def beta(x):\r\n    return x + 1";
+    let py_span = resolve_symbol_span(py, "beta", true).unwrap();
+    let py_lines: Vec<&str> = py.lines().collect();
+    assert!(
+        py_lines[py_span.header_start..py_span.end.min(py_lines.len())]
+            .join("\n")
+            .contains("return x + 1")
+    );
+}
