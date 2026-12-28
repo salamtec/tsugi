@@ -99,7 +99,8 @@ fn run_batch_mode(mode: &str, rest: &[String]) -> Result<String, String> {
     Ok(format!("{mode} applied ({count} ops)"))
 }
 
-use clap::{Parser, Subcommand};
+use clap::{CommandFactory, Parser, Subcommand};
+use clap_complete::{generate, Shell};
 
 #[derive(Parser)]
 #[command(
@@ -168,7 +169,30 @@ fn main() {
         Commands::Inspect { args } => run_inspect_cli(&args),
         Commands::Replace { args } => run_replace_cli(&args),
         Commands::Map { args } => run_map_cli(&args),
-        Commands::Completions { args } => run_completions(&args),
+        Commands::Completions { args } => match args.first().map(String::as_str) {
+            Some("bash") => {
+                generate(Shell::Bash, &mut Cli::command(), "tsugi", &mut io::stdout());
+                Ok(String::new())
+            }
+            Some("zsh") => {
+                generate(Shell::Zsh, &mut Cli::command(), "tsugi", &mut io::stdout());
+                Ok(String::new())
+            }
+            Some("fish") => {
+                generate(Shell::Fish, &mut Cli::command(), "tsugi", &mut io::stdout());
+                Ok(String::new())
+            }
+            Some("powershell") => {
+                generate(
+                    Shell::PowerShell,
+                    &mut Cli::command(),
+                    "tsugi",
+                    &mut io::stdout(),
+                );
+                Ok(String::new())
+            }
+            _ => run_completions(&args),
+        },
         Commands::Mcp => run_mcp_stdio(),
         Commands::Pb1 { args } => run_batch_mode("pb1", &args),
         Commands::Pb2 { args } => run_batch_mode("pb2", &args),

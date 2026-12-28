@@ -29,6 +29,7 @@ tree-sitter-python = "0.23.6"
 tree-sitter-rust = "0.23.3"
 tree-sitter-typescript = "0.23.2"
 clap = { version = "4.5.61", features = ["derive"] }
+clap_complete = "4.5.67"
 
 [features]
 default = []
