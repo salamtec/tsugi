@@ -1,3 +1,4 @@
+use crate::lang::LANG_SPECS;
 use std::iter::successors;
 use tree_sitter::{Language, Node, Parser};
 
@@ -43,10 +44,9 @@ fn parse_spec(raw: &str) -> Spec<'_> {
 }
 
 fn is_trivia_kind(kind: &str) -> bool {
-    matches!(
-        kind,
-        "attribute_item" | "line_comment" | "block_comment" | "decorator" | "comment"
-    )
+    LANG_SPECS
+        .iter()
+        .any(|spec| spec.trivia_kinds.contains(&kind))
 }
 
 fn walk_trivia_start(node: Node<'_>, lines: &[&str]) -> usize {
