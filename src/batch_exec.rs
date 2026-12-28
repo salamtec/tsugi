@@ -66,9 +66,11 @@ fn lcs_diff_lines(before: &[&str], after: &[&str]) -> Vec<String> {
     let mut dp = vec![vec![0usize; m + 1]; n + 1];
     (0..n).rev().for_each(|i| {
         (0..m).rev().for_each(|j| {
-            dp[i][j] = (before[i] == after[j])
-                .then(|| dp[i + 1][j + 1] + 1)
-                .unwrap_or_else(|| dp[i + 1][j].max(dp[i][j + 1]));
+            dp[i][j] = if before[i] == after[j] {
+                dp[i + 1][j + 1] + 1
+            } else {
+                dp[i + 1][j].max(dp[i][j + 1])
+            };
         });
     });
     let (mut i, mut j, mut out) = (0, 0, Vec::new());

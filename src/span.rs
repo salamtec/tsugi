@@ -88,9 +88,11 @@ fn children(node: Node<'_>) -> impl Iterator<Item = Node<'_>> {
 }
 
 fn extract_item_name<'a>(node: Node<'_>, src: &'a str) -> Option<&'a str> {
-    let field = (node.kind() == "impl_item")
-        .then_some("type")
-        .unwrap_or("name");
+    let field = if node.kind() == "impl_item" {
+        "type"
+    } else {
+        "name"
+    };
     let target = node.child_by_field_name(field)?;
     let raw = src.get(target.start_byte()..target.end_byte())?.trim();
     let base = raw.split('<').next().unwrap_or(raw).trim();
@@ -109,11 +111,15 @@ fn build_span(item: Node<'_>, outer: Node<'_>, lines: &[&str], is_py: bool) -> S
         item.child_by_field_name("body")
             .map_or((end, end, end), |body| {
                 let (b0, b1) = (body.start_position().row, body.end_position().row);
-                is_py.then_some((b0, b0, end)).unwrap_or((
-                    b0 + 1,
-                    b0 + usize::from(b1 > b0),
-                    b1 + usize::from(b1 == b0),
-                ))
+                if is_py {
+                    (b0, b0, end)
+                } else {
+                    (
+                        b0 + 1,
+                        b0 + usize::from(b1 > b0),
+                        b1 + usize::from(b1 == b0),
+                    )
+                }
             });
     SymbolSpan {
         body_byte_start: item

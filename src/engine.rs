@@ -76,9 +76,11 @@ impl BufferedEngine {
         let target = self.resolve_contained(path)?;
         let src = self.load_text(&target)?;
         let has = src.lines().any(|ln| ln.trim() == line.trim());
-        let updated = has
-            .then_some(src.clone())
-            .unwrap_or_else(|| format!("{line}\n{src}"));
+        let updated = if has {
+            src.clone()
+        } else {
+            format!("{line}\n{src}")
+        };
         self.staged.insert(target, updated);
         self.op_count += 1;
         Ok(())

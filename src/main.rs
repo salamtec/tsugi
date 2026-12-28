@@ -63,9 +63,11 @@ impl StepExecutor for CoreExec {
             BatchStep::Op(PatchOp::WriteFile { content, .. }) => Ok(content.clone()),
             BatchStep::Op(PatchOp::EnsureImport { line, .. }) => {
                 let has = buf.lines().any(|ln| ln.trim() == line.trim());
-                Ok(has
-                    .then(|| buf.to_string())
-                    .unwrap_or_else(|| format!("{line}\n{buf}")))
+                Ok(if has {
+                    buf.to_string()
+                } else {
+                    format!("{line}\n{buf}")
+                })
             }
         }
     }
@@ -109,9 +111,11 @@ fn run_batch_mode(mode: &str, rest: &[String]) -> Result<String, String> {
     (!payload.contains('\r'))
         .then_some(())
         .ok_or_else(|| "CR rejected in patch payload".to_string())?;
-    let steps = (mode == "pb1")
-        .then(|| parse_stream(&payload, false))
-        .unwrap_or_else(|| parse_stream(&payload, true))?;
+    let steps = if mode == "pb1" {
+        parse_stream(&payload, false)
+    } else {
+        parse_stream(&payload, true)
+    }?;
     let count = execute_steps(&workdir, &CoreExec, &steps, dry_run, 15)?;
     Ok(format!("{mode} applied ({count} ops)"))
 }
