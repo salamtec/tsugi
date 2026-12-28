@@ -21,7 +21,7 @@ tsugi grep "PatchOp" src/ --ext rs
 
 ## Benchmarks
 
-Median cold-process CLI timings across 10 runs (after 1 warmup run):
+Median cold-process CLI timings across 10 runs (after 1 warmup run, installed binary on Linux x86_64):
 
 | Target | `map` | `grep` | `inspect` |
 | --- | --- | --- | --- |
