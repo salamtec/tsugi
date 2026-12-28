@@ -224,6 +224,61 @@ pub fn resolve_symbol_span(src: &str, spec: &str, is_py: bool) -> Result<SymbolS
     found.ok_or_else(|| format!("symbol '{spec}' not found"))
 }
 
+#[cfg(any(feature = "lang-go", feature = "lang-c", feature = "lang-cpp"))]
+pub fn resolve_extra_lang_span(
+    path: &std::path::Path,
+    src: &str,
+    name: &str,
+) -> Option<SymbolSpan> {
+    let spec = crate::lang::lang_for_path(path)?;
+    if !matches!(spec.id, "go" | "c" | "cpp") {
+        return None;
+    }
+    let mut parser = tree_sitter::Parser::new();
+    parser.set_language(&(spec.language)()).ok()?;
+    let tree = parser.parse(src, None)?;
+    let mut stack = vec![tree.root_node()];
+    while let Some(n) = stack.pop() {
+        if spec.fn_kinds.contains(&n.kind()) {
+            let decl = n
+                .child_by_field_name("name")
+                .or_else(|| n.child_by_field_name("declarator"));
+            let hit = decl
+                .and_then(|d| d.utf8_text(src.as_bytes()).ok())
+                .is_some_and(|t| {
+                    t == name
+                        || t.starts_with(&format!("{name}("))
+                        || t.contains(&format!("::{name}("))
+                });
+            if hit {
+                let body = n.child_by_field_name("body")?;
+                let hs = n.start_position().row;
+                let bs = body.start_position().row;
+                let be = body.end_position().row;
+                let end = n.end_position().row + 1;
+                return Some(SymbolSpan {
+                    trivia_start: hs,
+                    header_start: hs,
+                    header_end: bs,
+                    body_start: bs,
+                    body_end: be,
+                    body_byte_start: body.start_byte(),
+                    body_byte_end: body.end_byte(),
+                    end,
+                    outer_start: hs,
+                    outer_end: end,
+                    delete_end: end,
+                });
+            }
+        }
+        let mut cur = n.walk();
+        for ch in n.children(&mut cur) {
+            stack.push(ch);
+        }
+    }
+    None
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

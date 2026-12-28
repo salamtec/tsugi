@@ -254,6 +254,38 @@ pub fn run_map_cli(args: &[String]) -> Result<String, String> {
     Ok(format_repo_map(&files))
 }
 
+#[cfg(any(feature = "lang-go", feature = "lang-c", feature = "lang-cpp"))]
+pub fn list_extra_lang_symbols(path: &std::path::Path, src: &str) -> Vec<(usize, String)> {
+    let Some(spec) = crate::lang::lang_for_path(path) else {
+        return Vec::new();
+    };
+    if !matches!(spec.id, "go" | "c" | "cpp") {
+        return Vec::new();
+    }
+    let mut parser = tree_sitter::Parser::new();
+    if parser.set_language(&(spec.language)()).is_err() {
+        return Vec::new();
+    }
+    let Some(tree) = parser.parse(src, None) else {
+        return Vec::new();
+    };
+    let (mut out, mut stack) = (Vec::new(), vec![tree.root_node()]);
+    while let Some(n) = stack.pop() {
+        if spec.fn_kinds.contains(&n.kind()) {
+            let line = n.start_position().row + 1;
+            if let Some(sig) = src.lines().nth(n.start_position().row) {
+                out.push((line, sig.trim().to_string()));
+            }
+        }
+        let mut cur = n.walk();
+        for ch in n.children(&mut cur) {
+            stack.push(ch);
+        }
+    }
+    out.sort_by_key(|(ln, _)| *ln);
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
