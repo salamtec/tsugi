@@ -1,10 +1,9 @@
 use std::iter::successors;
 use tree_sitter::{Language, Node, Parser};
 
-#[path = "span_trivia.rs"]
-mod span_trivia;
-pub use span_trivia::SymbolSpan;
-use span_trivia::*;
+mod trivia;
+pub use trivia::SymbolSpan;
+use trivia::*;
 
 fn node_kind_tag(kind: &str) -> Option<&'static str> {
     match kind {
