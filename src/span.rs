@@ -226,7 +226,16 @@ mod tests {
     fn resolves_rust_trivia_and_macro_wrapper() {
         let src = "/// doc\n#[inline]\npub fn norm(x: i32) -> i32 {\n    x + 1\n}\n";
         let s = resolve_symbol_span(src, "norm", false).unwrap();
-        assert_eq!((s.trivia_start, s.header_start, s.body_start, s.body_end, s.end), (0, 2, 3, 4, 5));
+        assert_eq!(
+            (
+                s.trivia_start,
+                s.header_start,
+                s.body_start,
+                s.body_end,
+                s.end
+            ),
+            (0, 2, 3, 4, 5)
+        );
         let msrc = "wrap! {\n    pub fn inner() -> i32 {\n        7\n    }\n}\n";
         let m = resolve_symbol_span(msrc, "inner", false).unwrap();
         assert_eq!((m.outer_start, m.outer_end), (0, 5));

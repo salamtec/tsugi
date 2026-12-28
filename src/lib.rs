@@ -25,15 +25,9 @@ pub enum PatchOp {
         allow_multiple: bool,
     },
     /// Overwrites `path` with `content`.
-    WriteFile {
-        path: String,
-        content: String,
-    },
+    WriteFile { path: String, content: String },
     /// Prepends `line` to `path` unless an identical trimmed line already exists.
-    EnsureImport {
-        path: String,
-        line: String,
-    },
+    EnsureImport { path: String, line: String },
 }
 
 /// Transactional patch engine that stages [`PatchOp`] items and commits them together.

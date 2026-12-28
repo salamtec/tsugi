@@ -144,14 +144,36 @@ fn flush_buffers(
             .map_err(|e| format!("Failed to create dir {}: {e}", p.display()))?;
         fs::write(p, text).map_err(|e| format!("Failed to write {}: {e}", p.display()))
     });
-    write_res.inspect_err(|_| restore_backups(backups))
+    write_res.inspect_err(|_| restore_backups(backups))?;
+    if std::env::var("TSUGI_NO_FMT").as_deref() != Ok("1") {
+        let rs_files: Vec<&Path> = buffers
+            .keys()
+            .map(PathBuf::as_path)
+            .filter(|p| p.extension().and_then(|s| s.to_str()) == Some("rs"))
+            .collect();
+        if !rs_files.is_empty() {
+            let _ = std::process::Command::new("rustfmt")
+                .arg("--edition")
+                .arg("2021")
+                .args(&rs_files)
+                .output();
+        }
+    }
+    Ok(())
 }
 
 /// Executes domain-specific `steps` atomically inside `workdir` with rollback and `--dry-run` diffs.
-pub fn check_max_fn_complexity(path: &Path, text: &str, max_complexity: usize) -> Result<(), String> {
+pub fn check_max_fn_complexity(
+    path: &Path,
+    text: &str,
+    max_complexity: usize,
+) -> Result<(), String> {
     let c = max_fn_branch_count(text);
     if c > max_complexity {
-        return Err(format!("Arborist check failed in {}: cognitive complexity {c} > {max_complexity}", path.display()));
+        return Err(format!(
+            "Arborist check failed in {}: cognitive complexity {c} > {max_complexity}",
+            path.display()
+        ));
     }
     Ok(())
 }
@@ -160,7 +182,11 @@ fn max_fn_branch_count(text: &str) -> usize {
     let (mut best, mut cur) = (0usize, 0usize);
     for line in text.lines() {
         let t = line.trim_start();
-        if t.starts_with("fn ") || t.starts_with("pub fn ") || t.starts_with("def ") || t.starts_with("async def ") {
+        if t.starts_with("fn ")
+            || t.starts_with("pub fn ")
+            || t.starts_with("def ")
+            || t.starts_with("async def ")
+        {
             best = best.max(cur);
             cur = 0;
         } else if t.starts_with("if ")
@@ -200,7 +226,10 @@ pub fn execute_steps<E: StepExecutor>(
     for (p, text) in &buffers {
         let c = max_fn_branch_count(text);
         if c > max_complexity {
-            return Err(format!("Arborist check failed in {}: cognitive complexity {c} > {max_complexity}", p.display()));
+            return Err(format!(
+                "Arborist check failed in {}: cognitive complexity {c} > {max_complexity}",
+                p.display()
+            ));
         }
     }
     buffers
@@ -219,22 +248,36 @@ mod tests {
     struct TextExec;
     impl StepExecutor for TextExec {
         type Step = (String, String);
-        fn rel_path<'a>(&self, step: &'a Self::Step) -> &'a str { &step.0 }
-        fn apply(&self, _: &Path, _: &str, step: &Self::Step) -> Result<String, String> { Ok(step.1.clone()) }
+        fn rel_path<'a>(&self, step: &'a Self::Step) -> &'a str {
+            &step.0
+        }
+        fn apply(&self, _: &Path, _: &str, step: &Self::Step) -> Result<String, String> {
+            Ok(step.1.clone())
+        }
         fn finalize(&self, _: &[Self::Step], _: &mut BTreeMap<PathBuf, String>) {}
     }
 
     #[test]
     fn edition_header_and_complexity_and_symlink_escape() {
-        assert!(check_edition_header("#!tsugi pro\n@ a.py\n").unwrap_err().contains("requires tsugi-pro edition"));
+        assert!(check_edition_header("#!tsugi pro\n@ a.py\n")
+            .unwrap_err()
+            .contains("requires tsugi-pro edition"));
         let tmp = std::env::temp_dir().join(format!("tsugi_exec_{}", std::process::id()));
         let _ = fs::remove_dir_all(&tmp);
         fs::create_dir_all(&tmp).unwrap();
-        let bad = "def f(x):\n    if x:\n        if x:\n            if x:\n                return 1\n";
-        let err = execute_steps(&tmp, &TextExec, &[("a.py".into(), bad.into())], false, 2).unwrap_err();
+        let bad =
+            "def f(x):\n    if x:\n        if x:\n            if x:\n                return 1\n";
+        let err =
+            execute_steps(&tmp, &TextExec, &[("a.py".into(), bad.into())], false, 2).unwrap_err();
         assert!(err.contains("cognitive complexity 3 > 2"));
         assert!(!tmp.join("a.py").exists());
-        let esc = execute_steps(&tmp, &TextExec, &[("../escape.py".into(), "x = 1\n".into())], false, 15);
+        let esc = execute_steps(
+            &tmp,
+            &TextExec,
+            &[("../escape.py".into(), "x = 1\n".into())],
+            false,
+            15,
+        );
         assert!(esc.is_err());
         let _ = fs::remove_dir_all(&tmp);
     }

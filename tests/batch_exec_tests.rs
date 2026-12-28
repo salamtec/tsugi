@@ -33,9 +33,15 @@ fn enforces_per_function_complexity_and_line_limits() {
                     fn f2(x: i32) -> i32 { if x > 0 { if x > 1 { if x > 2 { return 3; } } } 0 }\n\
                     fn f3(x: i32) -> i32 { if x > 0 { if x > 1 { if x > 2 { return 3; } } } 0 }\n";
     let steps = vec![("ok.rs".to_string(), multi_fn.to_string())];
-    assert_eq!(execute_steps(&dir, &DummyExec, &steps, true, 15).unwrap(), 1);
+    assert_eq!(
+        execute_steps(&dir, &DummyExec, &steps, true, 15).unwrap(),
+        1
+    );
     assert!(!dir.join("ok.rs").exists());
-    assert_eq!(execute_steps(&dir, &DummyExec, &steps, false, 15).unwrap(), 1);
+    assert_eq!(
+        execute_steps(&dir, &DummyExec, &steps, false, 15).unwrap(),
+        1
+    );
     assert!(dir.join("ok.rs").exists());
 
     let deep = "fn too_complex(x: i32) -> i32 {\n\
@@ -70,8 +76,14 @@ fn rejects_crlf_and_too_many_lines() {
     assert!(crlf_err.contains("CR rejected"));
 
     let long_rs = "fn a() {}\n".repeat(300);
-    let len_err =
-        execute_steps(&dir, &DummyExec, &[("big.rs".to_string(), long_rs)], false, 15).unwrap_err();
+    let len_err = execute_steps(
+        &dir,
+        &DummyExec,
+        &[("big.rs".to_string(), long_rs)],
+        false,
+        15,
+    )
+    .unwrap_err();
     assert!(len_err.contains("299 lines"));
     let _ = fs::remove_dir_all(&dir);
 }

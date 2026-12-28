@@ -15,13 +15,17 @@ pub struct BufferedEngine {
 impl BufferedEngine {
     /// Creates a new [`BufferedEngine`] scoped to `root`.
     pub fn new(root: PathBuf) -> Self {
-        Self { root, staged: BTreeMap::new(), op_count: 0 }
+        Self {
+            root,
+            staged: BTreeMap::new(),
+            op_count: 0,
+        }
     }
 
     fn resolve_contained(&self, raw: &str) -> Result<PathBuf, String> {
         let rel = Path::new(raw);
-        let escapes = rel.is_absolute()
-            || rel.components().any(|c| matches!(c, Component::ParentDir));
+        let escapes =
+            rel.is_absolute() || rel.components().any(|c| matches!(c, Component::ParentDir));
         if escapes {
             return Err(format!("Path escapes workdir: {raw}"));
         }
@@ -32,8 +36,7 @@ impl BufferedEngine {
         if let Some(existing) = self.staged.get(target) {
             return Ok(existing.clone());
         }
-        fs::read_to_string(target)
-            .map_err(|e| format!("Failed to read {}: {e}", target.display()))
+        fs::read_to_string(target).map_err(|e| format!("Failed to read {}: {e}", target.display()))
     }
 
     fn validate_file(path: &Path, content: &str) -> Result<(), String> {
@@ -48,12 +51,22 @@ impl BufferedEngine {
         }
     }
 
-    fn stage_replace(&mut self, path: &str, old: &str, new: &str, multi: bool) -> Result<(), String> {
+    fn stage_replace(
+        &mut self,
+        path: &str,
+        old: &str,
+        new: &str,
+        multi: bool,
+    ) -> Result<(), String> {
         let target = self.resolve_contained(path)?;
         let src = self.load_text(&target)?;
         let hits = src.matches(old).count();
-        (hits > 0).then_some(()).ok_or_else(|| format!("Exact snippet not found in {path}"))?;
-        (hits == 1 || multi).then_some(()).ok_or_else(|| format!("Ambiguous snippet in {path}: matched {hits} times"))?;
+        (hits > 0)
+            .then_some(())
+            .ok_or_else(|| format!("Exact snippet not found in {path}"))?;
+        (hits == 1 || multi)
+            .then_some(())
+            .ok_or_else(|| format!("Ambiguous snippet in {path}: matched {hits} times"))?;
         self.staged.insert(target, src.replace(old, new));
         self.op_count += 1;
         Ok(())
@@ -63,7 +76,9 @@ impl BufferedEngine {
         let target = self.resolve_contained(path)?;
         let src = self.load_text(&target)?;
         let has = src.lines().any(|ln| ln.trim() == line.trim());
-        let updated = has.then_some(src.clone()).unwrap_or_else(|| format!("{line}\n{src}"));
+        let updated = has
+            .then_some(src.clone())
+            .unwrap_or_else(|| format!("{line}\n{src}"));
         self.staged.insert(target, updated);
         self.op_count += 1;
         Ok(())
@@ -73,9 +88,12 @@ impl BufferedEngine {
 impl PatchEngine for BufferedEngine {
     fn stage(&mut self, op: PatchOp) -> Result<(), String> {
         match op {
-            PatchOp::ReplaceExact { path, old, new, allow_multiple } => {
-                self.stage_replace(&path, &old, &new, allow_multiple)
-            }
+            PatchOp::ReplaceExact {
+                path,
+                old,
+                new,
+                allow_multiple,
+            } => self.stage_replace(&path, &old, &new, allow_multiple),
             PatchOp::WriteFile { path, content } => {
                 let target = self.resolve_contained(&path)?;
                 self.staged.insert(target, content);
@@ -87,10 +105,13 @@ impl PatchEngine for BufferedEngine {
     }
 
     fn commit(&mut self) -> Result<usize, String> {
-        self.staged.iter().try_for_each(|(p, c)| Self::validate_file(p, c))?;
+        self.staged
+            .iter()
+            .try_for_each(|(p, c)| Self::validate_file(p, c))?;
         let _ = save_snapshot(&default_history_dir(), &self.staged)?;
         self.staged.iter().try_for_each(|(p, c)| {
-            p.parent().map_or(Ok(()), fs::create_dir_all)
+            p.parent()
+                .map_or(Ok(()), fs::create_dir_all)
                 .map_err(|e| format!("Failed to create parent dir for {}: {e}", p.display()))?;
             fs::write(p, c).map_err(|e| format!("Failed to write {}: {e}", p.display()))
         })?;

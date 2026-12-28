@@ -9,7 +9,6 @@ fn extract_json_id(raw: &str) -> Option<String> {
             let tok = rest[..end].trim();
             (!tok.is_empty()).then(|| tok.to_string())
         },
-
         |after| after.find('"').map(|end| format!(r#""{}""#, &after[..end])),
     )
 }
@@ -26,7 +25,9 @@ fn format_mcp_reply(trimmed: &str, id: &str) -> String {
             r#"{{"jsonrpc":"2.0","id":{id},"result":{{"tools":[{{"name":"inspect"}},{{"name":"map"}},{{"name":"grep"}},{{"name":"replace"}},{{"name":"undo"}},{{"name":"pb1"}},{{"name":"pb2"}}]}}}}"#
         );
     }
-    format!(r#"{{"jsonrpc":"2.0","id":{id},"error":{{"code":-32601,"message":"Method not found"}}}}"#)
+    format!(
+        r#"{{"jsonrpc":"2.0","id":{id},"error":{{"code":-32601,"message":"Method not found"}}}}"#
+    )
 }
 
 pub fn run_mcp_stdio() -> Result<String, String> {

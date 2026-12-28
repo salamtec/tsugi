@@ -13,7 +13,10 @@ fn find_first_error(node: Node<'_>) -> Option<(usize, usize, &'static str)> {
     let p = node.start_position();
     node.is_error()
         .then_some((p.row + 1, p.column + 1, "syntax error"))
-        .or_else(|| node.is_missing().then_some((p.row + 1, p.column + 1, "missing token")))
+        .or_else(|| {
+            node.is_missing()
+                .then_some((p.row + 1, p.column + 1, "missing token"))
+        })
         .or_else(|| successors(node.child(0), |c| c.next_sibling()).find_map(find_first_error))
 }
 
@@ -75,7 +78,10 @@ fn ast_branch_score(node: Node<'_>, depth: usize, lang: LangKind) -> usize {
     let self_score = usize::from(branched) * (1 + depth);
     let next_depth = depth + usize::from(branched);
     let kids = successors(node.child(0), |c| c.next_sibling());
-    self_score + kids.map(|c| ast_branch_score(c, next_depth, lang)).sum::<usize>()
+    self_score
+        + kids
+            .map(|c| ast_branch_score(c, next_depth, lang))
+            .sum::<usize>()
 }
 
 fn max_function_complexity(node: Node<'_>, lang: LangKind) -> Option<usize> {
@@ -118,7 +124,8 @@ fn check_complexity(path: &Path, root: Node<'_>, lang: LangKind) -> Result<(), S
         .ok()
         .and_then(|v| v.parse::<usize>().ok())
         .unwrap_or(15);
-    let score = max_function_complexity(root, lang).unwrap_or_else(|| ast_branch_score(root, 0, lang));
+    let score =
+        max_function_complexity(root, lang).unwrap_or_else(|| ast_branch_score(root, 0, lang));
     (score <= limit).then_some(()).ok_or_else(|| {
         format!(
             "Arborist check failed in {}: cognitive complexity {score}",
