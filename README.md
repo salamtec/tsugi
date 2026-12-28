@@ -19,6 +19,16 @@ tsugi inspect src/lib.rs:BufferedEngine::commit
 tsugi grep "PatchOp" src/ --ext rs
 ```
 
+## Benchmarks
+
+Median cold-process CLI timings across 10 runs (after 1 warmup run):
+
+| Target | `map` | `grep` | `inspect` |
+| --- | --- | --- | --- |
+| `tsugi/src` (Rust) | 21.10 ms | 2.33 ms | 5.98 ms |
+| `tsugi-pro/src` (Rust) | 22.42 ms | 2.61 ms | 5.18 ms |
+| `grun/scripts` (Python) | 94.00 ms | 3.49 ms | 7.28 ms |
+
 ## Ecosystem
 
 - **[grun](https://github.com)** — Local deterministic execution runner & guard loop for LLM workflows.
