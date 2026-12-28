@@ -1,3 +1,31 @@
+//! Deterministic code inspection and atomic batch patching library.
+//!
+//! Core patching types are [`PatchOp`], [`PatchEngine`], and [`BufferedEngine`].
+//! All file paths are resolved relative to the configured workdir, and edits
+//! commit atomically with rollback on failure.
+//!
+//! # Quickstart
+//!
+//! ```
+//! use std::fs;
+//! use tsugi::{BufferedEngine, PatchEngine, PatchOp};
+//!
+//! let dir = std::env::temp_dir().join(format!("tsugi_doc_{}", std::process::id()));
+//! fs::create_dir_all(&dir).unwrap();
+//! fs::write(dir.join("note.txt"), "hello world\n").unwrap();
+//!
+//! let mut engine = BufferedEngine::new(dir.clone());
+//! engine.stage(PatchOp::ReplaceExact {
+//!     path: "note.txt".to_string(),
+//!     old: "world".to_string(),
+//!     new: "tsugi".to_string(),
+//!     allow_multiple: false,
+//! }).unwrap();
+//! assert_eq!(engine.commit().unwrap(), 1);
+//! assert_eq!(fs::read_to_string(dir.join("note.txt")).unwrap(), "hello tsugi\n");
+//! let _ = fs::remove_dir_all(&dir);
+//! ```
+
 pub mod batch_ops;
 pub mod grep;
 pub mod history;
@@ -16,30 +44,45 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 
+/// Single text- or file-level mutation staged inside a [`PatchEngine`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PatchOp {
+    /// Replaces exact text `old` with `new` inside `path`.
     ReplaceExact {
         path: String,
         old: String,
         new: String,
         allow_multiple: bool,
     },
+    /// Overwrites `path` with `content`.
     WriteFile {
         path: String,
         content: String,
     },
+    /// Ensures `line` is present as an import in `path`.
     EnsureImport {
         path: String,
         line: String,
     },
 }
 
+/// Transactional patch engine that stages [`PatchOp`] items and commits them together.
 pub trait PatchEngine {
+    /// Validates and buffers a single [`PatchOp`] without writing to disk yet.
+    ///
+    /// # Errors
+    /// Returns an error if the target path escapes the workdir, cannot be read,
+    /// fails exact match rules, or violates AST syntax/complexity checks.
     fn stage(&mut self, op: PatchOp) -> Result<(), String>;
+    /// Atomically writes all staged changes to disk and returns the written file count.
+    ///
+    /// # Errors
+    /// Returns an error if snapshot creation or file writes fail (rolling back modified files).
     fn commit(&mut self) -> Result<usize, String>;
 }
 
 #[derive(Debug, Default)]
+/// In-memory [`PatchEngine`] that validates staged files and rolls back on commit errors.
 pub struct BufferedEngine {
     root: PathBuf,
     staged: BTreeMap<PathBuf, String>,
@@ -47,6 +90,7 @@ pub struct BufferedEngine {
 }
 
 impl BufferedEngine {
+    /// Creates a new [`BufferedEngine`] scoped to `root`.
     pub fn new(root: PathBuf) -> Self {
         Self {
             root,

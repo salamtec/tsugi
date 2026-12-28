@@ -3,6 +3,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+/// Returns the legacy snapshot directory path kept for backward compatibility.
 pub fn legacy_history_dir() -> PathBuf {
     let home = std::env::var("HOME")
         .or_else(|_| std::env::var("USERPROFILE"))
@@ -13,6 +14,7 @@ pub fn legacy_history_dir() -> PathBuf {
         .join("history")
 }
 
+/// Returns the default snapshot directory under the user's cache directory.
 pub fn default_history_dir() -> PathBuf {
     for key in ["TSUGI_HISTORY_DIR", "PATCHER_HISTORY_DIR"] {
         if let Ok(custom) = std::env::var(key) {
@@ -52,6 +54,17 @@ fn hex_decode(text: &str) -> Result<Vec<u8>, String> {
     Ok(out)
 }
 
+/// Writes pre-commit backups of `staged` into `history_dir`.
+///
+/// # Errors
+/// Returns an error if `history_dir` cannot be created or snapshot files cannot be written.
+///
+/// ```
+/// use std::{collections::BTreeMap, fs};
+/// let dir = std::env::temp_dir().join(format!("tsugi_hist_{}", std::process::id()));
+/// assert!(tsugi::save_snapshot(&dir, &BTreeMap::new()).unwrap().exists());
+/// let _ = fs::remove_dir_all(&dir);
+/// ```
 pub fn save_snapshot(
     history_dir: &Path,
     staged: &BTreeMap<PathBuf, String>,
@@ -122,6 +135,10 @@ fn restore_entry(line: &str) -> Result<bool, String> {
     Ok(false)
 }
 
+/// Restores the most recent snapshot saved in `history_dir` and returns the restored file count.
+///
+/// # Errors
+/// Returns an error if `history_dir` has no snapshots or restoring a recorded file fails.
 pub fn restore_latest_snapshot(history_dir: &Path) -> Result<usize, String> {
     let snap = match latest_snapshot(history_dir) {
         Ok(p) => p,

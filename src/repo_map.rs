@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 use tree_sitter::{Language, Node, Parser};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+/// Single symbol entry extracted for a repository skeleton map.
 pub struct MapEntry {
     pub file: String,
     pub kind: String,
@@ -114,6 +115,14 @@ fn collect_nodes(node: Node<'_>, src: &str, file: &str, is_py: bool, out: &mut V
     }
 }
 
+/// Parses `path` into top-level [`MapEntry`] signatures.
+///
+/// # Errors
+/// Returns an error if `path` cannot be read or parsed.
+/// ```
+/// let entries = tsugi::repo_map::build_file_map(std::path::Path::new("src/lib.rs")).unwrap();
+/// assert!(entries.iter().any(|e| e.name == "PatchOp"));
+/// ```
 pub fn build_file_map(path: &Path) -> Result<Vec<MapEntry>, String> {
     let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
     let Some((lang, is_py)) = lang_for_ext(ext) else {
@@ -172,6 +181,7 @@ fn iter_target_files(root: &Path, ext_filter: Option<&str>, out: &mut Vec<PathBu
     }
 }
 
+/// Formats extracted symbol signatures across `files` into a compact text map.
 pub fn format_repo_map(files: &[PathBuf]) -> String {
     let mut blocks = Vec::new();
     for f in files {

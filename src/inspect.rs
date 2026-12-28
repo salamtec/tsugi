@@ -2,6 +2,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+/// Extracted AST node slice returned by [`inspect_specs`].
 pub struct InspectRecord {
     pub file: String,
     pub item: String,
@@ -138,6 +139,7 @@ fn locate_span(src: &str, ext: &str, owner: Option<&str>, name: &str) -> Option<
     Some((start, end))
 }
 
+/// Extracts AST definitions matching `specs` under `root`.
 pub fn inspect_specs(
     specs: &[String],
     impl_for: Option<&str>,
@@ -192,6 +194,7 @@ pub fn inspect_specs(
     records
 }
 
+/// Formats `records` as human-readable slices or JSON.
 pub fn format_inspect_records(records: &[InspectRecord], as_json: bool) -> String {
     if as_json {
         let items: Vec<String> = records

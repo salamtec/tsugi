@@ -2,6 +2,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+/// Single grep hit paired with its enclosing AST symbol name.
 pub struct GrepMatch {
     pub file: String,
     pub line: usize,
@@ -71,6 +72,7 @@ fn json_escape(s: &str) -> String {
         .replace('\t', "\\t")
 }
 
+/// Searches `path` for lines matching `pattern` with optional extension and case filters.
 pub fn grep_path(
     pattern: &str,
     path: &Path,
@@ -113,6 +115,7 @@ pub fn grep_path(
     matches
 }
 
+/// Formats `matches` as plain text lines or JSON.
 pub fn format_grep_matches(matches: &[GrepMatch], as_json: bool) -> String {
     if !as_json {
         return matches

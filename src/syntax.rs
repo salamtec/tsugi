@@ -125,21 +125,32 @@ fn check_complexity(path: &Path, root: Node<'_>, lang: LangKind) -> Result<(), S
     Ok(())
 }
 
+/// Validates Python syntax and complexity limits for `content` at `path`.
+///
+/// # Errors
+/// Returns an error if `content` contains syntax errors or exceeds branch complexity limits.
+/// ```
+/// use std::path::Path;
+/// assert!(tsugi::syntax::validate_python_ast(Path::new("a.py"), "def ok():\n    return 1\n").is_ok());
+/// ```
 pub fn validate_python_ast(path: &Path, content: &str) -> Result<(), String> {
     let tree = parse_with_lang(path, content, tree_sitter_python::LANGUAGE.into())?;
     check_complexity(path, tree.root_node(), LangKind::Python)
 }
 
+/// Validates Rust syntax and complexity limits for `content` at `path`.
 pub fn validate_rust_ast(path: &Path, content: &str) -> Result<(), String> {
     let tree = parse_with_lang(path, content, tree_sitter_rust::LANGUAGE.into())?;
     check_complexity(path, tree.root_node(), LangKind::Rust)
 }
 
+/// Validates JavaScript syntax and complexity limits for `content` at `path`.
 pub fn validate_js_ast(path: &Path, content: &str) -> Result<(), String> {
     let tree = parse_with_lang(path, content, tree_sitter_javascript::LANGUAGE.into())?;
     check_complexity(path, tree.root_node(), LangKind::JsTs)
 }
 
+/// Validates TypeScript syntax and complexity limits for `content` at `path`.
 pub fn validate_ts_ast(path: &Path, content: &str) -> Result<(), String> {
     let tree = parse_with_lang(
         path,
@@ -149,6 +160,7 @@ pub fn validate_ts_ast(path: &Path, content: &str) -> Result<(), String> {
     check_complexity(path, tree.root_node(), LangKind::JsTs)
 }
 
+/// Validates TSX syntax and complexity limits for `content` at `path`.
 pub fn validate_tsx_ast(path: &Path, content: &str) -> Result<(), String> {
     let tree = parse_with_lang(path, content, tree_sitter_typescript::LANGUAGE_TSX.into())?;
     check_complexity(path, tree.root_node(), LangKind::JsTs)
