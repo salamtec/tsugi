@@ -14,7 +14,21 @@ use tsugi::{
     run_undo_cli, PatchOp, StepExecutor,
 };
 
-const HELP_TEXT: &str = "tsugi — deterministic, AST-aware multi-language code inspector and batch patching engine\n\nUSAGE:\n  tsugi <COMMAND> [OPTIONS]\n\nCOMMANDS:\n  inspect, map, grep, replace, undo, pb1, pb2, completions, mcp";
+const HELP_TEXT: &str =
+    "tsugi — deterministic, AST-aware multi-language code inspector and batch patching engine
+
+USAGE:
+  tsugi <COMMAND> [OPTIONS]
+
+COMMANDS:
+  inspect, map, grep, replace, undo, pb1, pb2, completions
+
+OPTIONS:
+  --workdir <DIR>, --dry-run, --max-complexity <N>, --help, --version
+
+PB2:
+  @ <path> | R << / R* << (=== / >>>) | W << (>>>) | - reads stdin
+  tsugi pb2 - --workdir . --dry-run";
 
 struct CoreExec;
 
