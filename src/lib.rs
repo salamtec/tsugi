@@ -4,6 +4,7 @@
 //! All file paths are resolved relative to the configured workdir, and edits
 //! commit atomically with rollback on failure.
 
+pub mod batch_exec;
 pub mod batch_ops;
 pub mod engine;
 pub mod grep;
@@ -43,6 +44,7 @@ pub trait PatchEngine {
     fn commit(&mut self) -> Result<usize, String>;
 }
 
+pub use batch_exec::{check_edition_header, execute_steps, StepExecutor};
 pub use batch_ops::run_replace_cli;
 pub use engine::BufferedEngine;
 pub use grep::{format_grep_matches, grep_path, GrepMatch};

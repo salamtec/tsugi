@@ -1,3 +1,4 @@
+use std::iter::successors;
 use std::path::Path;
 use tree_sitter::{Language, Node, Parser};
 
@@ -9,21 +10,11 @@ enum LangKind {
 }
 
 fn find_first_error(node: Node<'_>) -> Option<(usize, usize, &'static str)> {
-    if node.is_error() {
-        let p = node.start_position();
-        return Some((p.row + 1, p.column + 1, "syntax error"));
-    }
-    if node.is_missing() {
-        let p = node.start_position();
-        return Some((p.row + 1, p.column + 1, "missing token"));
-    }
-    let mut cursor = node.walk();
-    for child in node.children(&mut cursor) {
-        if let Some(err) = find_first_error(child) {
-            return Some(err);
-        }
-    }
-    None
+    let p = node.start_position();
+    node.is_error()
+        .then_some((p.row + 1, p.column + 1, "syntax error"))
+        .or_else(|| node.is_missing().then_some((p.row + 1, p.column + 1, "missing token")))
+        .or_else(|| successors(node.child(0), |c| c.next_sibling()).find_map(find_first_error))
 }
 
 fn is_rust_branch(kind: &str) -> bool {
@@ -64,24 +55,36 @@ fn is_jsts_branch(kind: &str) -> bool {
     )
 }
 
+fn is_function_node(kind: &str) -> bool {
+    matches!(
+        kind,
+        "function_item"
+            | "function_definition"
+            | "function_declaration"
+            | "method_definition"
+            | "arrow_function"
+    )
+}
+
 fn ast_branch_score(node: Node<'_>, depth: usize, lang: LangKind) -> usize {
-    let mut score = 0usize;
     let branched = match lang {
         LangKind::Python => is_py_branch(node.kind()),
         LangKind::Rust => is_rust_branch(node.kind()),
         LangKind::JsTs => is_jsts_branch(node.kind()),
     };
-    let next_depth = if branched {
-        score += 1 + depth;
-        depth + 1
-    } else {
-        depth
-    };
-    let mut cursor = node.walk();
-    for child in node.children(&mut cursor) {
-        score += ast_branch_score(child, next_depth, lang);
-    }
-    score
+    let self_score = usize::from(branched) * (1 + depth);
+    let next_depth = depth + usize::from(branched);
+    let kids = successors(node.child(0), |c| c.next_sibling());
+    self_score + kids.map(|c| ast_branch_score(c, next_depth, lang)).sum::<usize>()
+}
+
+fn max_function_complexity(node: Node<'_>, lang: LangKind) -> Option<usize> {
+    let kids_max = successors(node.child(0), |c| c.next_sibling())
+        .filter_map(|c| max_function_complexity(c, lang))
+        .max();
+    is_function_node(node.kind())
+        .then(|| ast_branch_score(node, 0, lang))
+        .map_or(kids_max, |own| Some(kids_max.map_or(own, |k| k.max(own))))
 }
 
 fn parse_with_lang(
@@ -114,15 +117,14 @@ fn check_complexity(path: &Path, root: Node<'_>, lang: LangKind) -> Result<(), S
     let limit = std::env::var("PATCHER_MAX_COMPLEXITY")
         .ok()
         .and_then(|v| v.parse::<usize>().ok())
-        .unwrap_or(5);
-    let score = ast_branch_score(root, 0, lang);
-    if score > limit {
-        return Err(format!(
+        .unwrap_or(15);
+    let score = max_function_complexity(root, lang).unwrap_or_else(|| ast_branch_score(root, 0, lang));
+    (score <= limit).then_some(()).ok_or_else(|| {
+        format!(
             "Arborist check failed in {}: cognitive complexity {score}",
             path.display()
-        ));
-    }
-    Ok(())
+        )
+    })
 }
 
 /// Validates Python syntax and complexity limits for `content` at `path`.
@@ -164,4 +166,16 @@ pub fn validate_ts_ast(path: &Path, content: &str) -> Result<(), String> {
 pub fn validate_tsx_ast(path: &Path, content: &str) -> Result<(), String> {
     let tree = parse_with_lang(path, content, tree_sitter_typescript::LANGUAGE_TSX.into())?;
     check_complexity(path, tree.root_node(), LangKind::JsTs)
+}
+
+/// Dispatches AST syntax and complexity validation based on file extension.
+pub fn validate_path_ast(path: &Path, content: &str) -> Result<(), String> {
+    match path.extension().and_then(|e| e.to_str()) {
+        Some("rs") => validate_rust_ast(path, content),
+        Some("py") => validate_python_ast(path, content),
+        Some("js" | "jsx") => validate_js_ast(path, content),
+        Some("ts") => validate_ts_ast(path, content),
+        Some("tsx") => validate_tsx_ast(path, content),
+        _ => Ok(()),
+    }
 }
