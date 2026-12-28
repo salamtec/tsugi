@@ -163,44 +163,7 @@ fn flush_buffers(
 }
 
 /// Executes domain-specific `steps` atomically inside `workdir` with rollback and `--dry-run` diffs.
-pub fn check_max_fn_complexity(
-    path: &Path,
-    text: &str,
-    max_complexity: usize,
-) -> Result<(), String> {
-    let c = max_fn_branch_count(text);
-    if c > max_complexity {
-        return Err(format!(
-            "Arborist check failed in {}: cognitive complexity {c} > {max_complexity}",
-            path.display()
-        ));
-    }
-    Ok(())
-}
-
-fn max_fn_branch_count(text: &str) -> usize {
-    let (mut best, mut cur) = (0usize, 0usize);
-    for line in text.lines() {
-        let t = line.trim_start();
-        if t.starts_with("fn ")
-            || t.starts_with("pub fn ")
-            || t.starts_with("def ")
-            || t.starts_with("async def ")
-        {
-            best = best.max(cur);
-            cur = 0;
-        } else if t.starts_with("if ")
-            || t.starts_with("elif ")
-            || t.starts_with("for ")
-            || t.starts_with("while ")
-            || t.starts_with("match ")
-            || t.starts_with("except")
-        {
-            cur += 1;
-        }
-    }
-    best.max(cur)
-}
+pub use crate::complexity::check_max_fn_complexity;
 
 pub fn execute_steps<E: StepExecutor>(
     workdir: &Path,
@@ -224,13 +187,7 @@ pub fn execute_steps<E: StepExecutor>(
     })?;
     exec.finalize(steps, &mut buffers);
     for (p, text) in &buffers {
-        let c = max_fn_branch_count(text);
-        if c > max_complexity {
-            return Err(format!(
-                "Arborist check failed in {}: cognitive complexity {c} > {max_complexity}",
-                p.display()
-            ));
-        }
+        check_max_fn_complexity(p, text, max_complexity)?;
     }
     buffers
         .iter()
@@ -269,7 +226,7 @@ mod tests {
             "def f(x):\n    if x:\n        if x:\n            if x:\n                return 1\n";
         let err =
             execute_steps(&tmp, &TextExec, &[("a.py".into(), bad.into())], false, 2).unwrap_err();
-        assert!(err.contains("cognitive complexity 3 > 2"));
+        assert!(err.contains("cognitive complexity 6 > 2"));
         assert!(!tmp.join("a.py").exists());
         let esc = execute_steps(
             &tmp,

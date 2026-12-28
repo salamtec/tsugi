@@ -9,6 +9,8 @@ pub struct SymbolSpan {
     pub header_end: usize,
     pub body_start: usize,
     pub body_end: usize,
+    pub body_byte_start: usize,
+    pub body_byte_end: usize,
     pub end: usize,
     pub delete_end: usize,
     pub outer_start: usize,
@@ -114,6 +116,10 @@ fn build_span(item: Node<'_>, outer: Node<'_>, lines: &[&str], is_py: bool) -> S
                 ))
             });
     SymbolSpan {
+        body_byte_start: item
+            .child_by_field_name("body")
+            .map_or(0, |b| b.start_byte()),
+        body_byte_end: item.child_by_field_name("body").map_or(0, |b| b.end_byte()),
         trivia_start,
         header_start,
         header_end,

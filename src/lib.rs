@@ -6,6 +6,7 @@
 
 pub mod batch_exec;
 pub mod batch_ops;
+pub mod complexity;
 pub mod engine;
 pub mod grep;
 pub mod history;
