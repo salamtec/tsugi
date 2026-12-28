@@ -14,22 +14,6 @@ use tsugi::{
     run_undo_cli, PatchOp, StepExecutor,
 };
 
-const HELP_TEXT: &str =
-    "tsugi — deterministic, AST-aware multi-language code inspector and batch patching engine
-
-USAGE:
-  tsugi <COMMAND> [OPTIONS]
-
-COMMANDS:
-  inspect, map, grep, replace, undo, pb1, pb2, completions
-
-OPTIONS:
-  --workdir <DIR>, --dry-run, --max-complexity <N>, --help, --version
-
-PB2:
-  @ <path> | R << / R* << (=== / >>>) | W << (>>>) | - reads stdin
-  tsugi pb2 - --workdir . --dry-run";
-
 struct CoreExec;
 
 impl StepExecutor for CoreExec {
@@ -115,34 +99,90 @@ fn run_batch_mode(mode: &str, rest: &[String]) -> Result<String, String> {
     Ok(format!("{mode} applied ({count} ops)"))
 }
 
-fn run() -> Result<String, String> {
-    let args: Vec<String> = std::env::args().collect();
-    let Some(mode) = args.get(1).map(String::as_str) else {
-        return Ok(HELP_TEXT.to_string());
-    };
-    match mode {
-        "-h" | "--help" | "help" => Ok(HELP_TEXT.to_string()),
-        "-V" | "--version" => Ok(format!("tsugi {} (MIT)", env!("CARGO_PKG_VERSION"))),
-        "grep" => run_grep(&args[2..]),
-        "inspect" => run_inspect_cli(&args[2..]),
-        "undo" => run_undo_cli(&args[2..]),
-        "replace" => run_replace_cli(&args[2..]),
-        "map" => run_map_cli(&args[2..]),
-        "completions" => run_completions(&args[2..]),
-        "mcp" => run_mcp_stdio(),
-        "pb1" | "pb2" => run_batch_mode(mode, &args[2..]),
-        other => Err(format!("unsupported subcommand '{other}'")),
-    }
+use clap::{Parser, Subcommand};
+
+#[derive(Parser)]
+#[command(
+    name = "tsugi",
+    version,
+    about = "Structural editing, inspection, and batch patch CLI"
+)]
+struct Cli {
+    #[command(subcommand)]
+    command: Commands,
+}
+
+#[derive(Subcommand)]
+enum Commands {
+    /// Search AST/text patterns across files
+    Grep {
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
+        args: Vec<String>,
+    },
+    /// Roll back the latest recorded edit snapshot
+    Undo {
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
+        args: Vec<String>,
+    },
+    /// Inspect symbols and structure in a file
+    Inspect {
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
+        args: Vec<String>,
+    },
+    /// Replace code structurally across files
+    Replace {
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
+        args: Vec<String>,
+    },
+    /// Print a structural map of files or directories
+    Map {
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
+        args: Vec<String>,
+    },
+    /// Generate shell completion scripts
+    Completions {
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
+        args: Vec<String>,
+    },
+    /// Run the MCP stdio server
+    Mcp,
+    /// Execute a PB1 batch patch stream
+    Pb1 {
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
+        args: Vec<String>,
+    },
+    /// Execute a PB2 batch patch stream
+    Pb2 {
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
+        args: Vec<String>,
+    },
+    /// Print version information
+    Version,
 }
 
 fn main() {
-    run().map_or_else(
-        |err| {
+    let cli = Cli::parse();
+    let res = match cli.command {
+        Commands::Grep { args } => run_grep(&args),
+        Commands::Undo { args } => run_undo_cli(&args),
+        Commands::Inspect { args } => run_inspect_cli(&args),
+        Commands::Replace { args } => run_replace_cli(&args),
+        Commands::Map { args } => run_map_cli(&args),
+        Commands::Completions { args } => run_completions(&args),
+        Commands::Mcp => run_mcp_stdio(),
+        Commands::Pb1 { args } => run_batch_mode("pb1", &args),
+        Commands::Pb2 { args } => run_batch_mode("pb2", &args),
+        Commands::Version => Ok(env!("CARGO_PKG_VERSION").to_string()),
+    };
+    match res {
+        Ok(msg) => {
+            if !msg.is_empty() {
+                println!("{msg}");
+            }
+        }
+        Err(err) => {
             eprintln!("{err}");
             std::process::exit(1);
-        },
-        |msg| {
-            (!msg.is_empty()).then(|| println!("{msg}"));
-        },
-    );
+        }
+    }
 }
