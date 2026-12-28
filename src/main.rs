@@ -62,12 +62,7 @@ impl StepExecutor for CoreExec {
             }
             BatchStep::Op(PatchOp::WriteFile { content, .. }) => Ok(content.clone()),
             BatchStep::Op(PatchOp::EnsureImport { line, .. }) => {
-                let has = buf.lines().any(|ln| ln.trim() == line.trim());
-                Ok(if has {
-                    buf.to_string()
-                } else {
-                    format!("{line}\n{buf}")
-                })
+                Ok(tsugi::prepend_line_if_missing(buf, line))
             }
         }
     }

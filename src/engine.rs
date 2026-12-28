@@ -75,12 +75,7 @@ impl BufferedEngine {
     fn stage_import(&mut self, path: &str, line: &str) -> Result<(), String> {
         let target = self.resolve_contained(path)?;
         let src = self.load_text(&target)?;
-        let has = src.lines().any(|ln| ln.trim() == line.trim());
-        let updated = if has {
-            src.clone()
-        } else {
-            format!("{line}\n{src}")
-        };
+        let updated = prepend_line_if_missing(&src, line);
         self.staged.insert(target, updated);
         self.op_count += 1;
         Ok(())
@@ -121,5 +116,13 @@ impl PatchEngine for BufferedEngine {
         self.staged.clear();
         self.op_count = 0;
         Ok(applied)
+    }
+}
+
+pub fn prepend_line_if_missing(text: &str, line: &str) -> String {
+    if text.lines().any(|ln| ln.trim() == line.trim()) {
+        text.to_string()
+    } else {
+        format!("{line}\n{text}")
     }
 }
