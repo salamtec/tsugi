@@ -18,8 +18,17 @@ name = "tsugi"
 path = "src/main.rs"
 
 [dependencies]
+tree-sitter-go = { version = "0.23", optional = true }
+tree-sitter-c = { version = "0.23", optional = true }
+tree-sitter-cpp = { version = "0.23", optional = true }
 tree-sitter = "0.23.2"
 tree-sitter-javascript = "0.23.1"
 tree-sitter-python = "0.23.6"
 tree-sitter-rust = "0.23.3"
 tree-sitter-typescript = "0.23.2"
+
+[features]
+default = []
+lang-go = ["dep:tree-sitter-go"]
+lang-c = ["dep:tree-sitter-c"]
+lang-cpp = ["dep:tree-sitter-cpp"]
