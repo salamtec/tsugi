@@ -24,7 +24,22 @@ fn is_fn_kind(kind: &str) -> bool {
     )
 }
 
-fn walk_fn_complexity(node: tree_sitter::Node<'_>, depth: usize, score: &mut usize) {
+fn bool_op_tag<'a>(node: tree_sitter::Node<'a>, text: &'a str) -> Option<&'a str> {
+    if !matches!(node.kind(), "binary_expression" | "boolean_operator") {
+        return None;
+    }
+    let op = node.child_by_field_name("operator")?;
+    let tok = op.utf8_text(text.as_bytes()).ok()?;
+    matches!(tok, "&&" | "||" | "and" | "or").then_some(tok)
+}
+
+fn walk_fn_complexity(
+    node: tree_sitter::Node<'_>,
+    text: &str,
+    depth: usize,
+    parent_bool: Option<&str>,
+    score: &mut usize,
+) {
     let k = node.kind();
     let nest = matches!(
         k,
@@ -48,24 +63,30 @@ fn walk_fn_complexity(node: tree_sitter::Node<'_>, depth: usize, score: &mut usi
     ) {
         *score += 1;
     }
+    let cur_bool = bool_op_tag(node, text);
+    if let Some(op) = cur_bool {
+        if parent_bool != Some(op) {
+            *score += 1;
+        }
+    }
     let next_depth = depth + usize::from(nest);
     let mut cur = node.walk();
     for ch in node.children(&mut cur) {
         if !is_fn_kind(ch.kind()) {
-            walk_fn_complexity(ch, next_depth, score);
+            walk_fn_complexity(ch, text, next_depth, cur_bool, score);
         }
     }
 }
 
-fn collect_max_fn(node: tree_sitter::Node<'_>, best: &mut usize) {
+fn collect_max_fn(node: tree_sitter::Node<'_>, text: &str, best: &mut usize) {
     if is_fn_kind(node.kind()) {
         let mut s = 0usize;
-        walk_fn_complexity(node, 0, &mut s);
+        walk_fn_complexity(node, text, 0, None, &mut s);
         *best = (*best).max(s);
     }
     let mut cur = node.walk();
     for ch in node.children(&mut cur) {
-        collect_max_fn(ch, best);
+        collect_max_fn(ch, text, best);
     }
 }
 
@@ -83,7 +104,7 @@ pub fn check_max_fn_complexity(
         return Ok(());
     };
     let mut c = 0usize;
-    collect_max_fn(tree.root_node(), &mut c);
+    collect_max_fn(tree.root_node(), text, &mut c);
     if c > max_complexity {
         return Err(format!(
             "Arborist check failed in {}: cognitive complexity {c} > {max_complexity}",
