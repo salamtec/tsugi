@@ -121,8 +121,12 @@ impl PatchEngine for BufferedEngine {
 
 pub fn prepend_line_if_missing(text: &str, line: &str) -> String {
     if text.lines().any(|ln| ln.trim() == line.trim()) {
-        text.to_string()
+        return text.to_string();
+    }
+    let eol = if text.contains("\r\n") { "\r\n" } else { "\n" };
+    if text.is_empty() {
+        line.to_string()
     } else {
-        format!("{line}\n{text}")
+        format!("{line}{eol}{text}")
     }
 }

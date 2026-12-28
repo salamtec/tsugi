@@ -31,3 +31,7 @@ default = []
 lang-go = ["dep:tree-sitter-go"]
 lang-c = ["dep:tree-sitter-c"]
 lang-cpp = ["dep:tree-sitter-cpp"]
+
+[lints.clippy]
+uninlined_format_args = "warn"
+manual_let_else = "warn"
