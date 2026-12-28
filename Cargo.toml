@@ -5,6 +5,7 @@ edition = "2021"
 license = "MIT"
 description = "Deterministic, AST-aware multi-language code inspector and batch patching engine"
 readme = "README.md"
+exclude = [".github", ".gitignore"]
 keywords = ["ast", "tree-sitter", "refactoring", "cli", "patch"]
 categories = ["command-line-utilities", "development-tools"]
 
