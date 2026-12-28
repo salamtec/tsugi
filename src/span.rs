@@ -221,6 +221,12 @@ pub fn resolve_symbol_span(src: &str, spec: &str, is_py: bool) -> Result<SymbolS
                 .then(|| run(tree_sitter_typescript::LANGUAGE_TSX.into()))
                 .flatten()
         });
+    #[cfg(any(feature = "lang-go", feature = "lang-c", feature = "lang-cpp"))]
+    let found = found.or_else(|| {
+        ["probe.go", "probe.c", "probe.cpp"]
+            .into_iter()
+            .find_map(|p| resolve_extra_lang_span(std::path::Path::new(p), src, spec))
+    });
     found.ok_or_else(|| format!("symbol '{spec}' not found"))
 }
 
@@ -313,5 +319,20 @@ mod tests {
         let m = resolve_symbol_span(multi, "second", false).unwrap();
         assert_eq!(m.header_start, 2);
         assert_eq!(m.outer_start, 2);
+    }
+
+    #[cfg(all(feature = "lang-go", feature = "lang-c", feature = "lang-cpp"))]
+    #[test]
+    fn resolves_go_c_cpp_via_entry() {
+        let go = "package p\nfunc Add(a, b int) int { return a + b }\n";
+        let gs = resolve_symbol_span(go, "Add", false).unwrap();
+        assert_eq!(
+            &go[gs.body_byte_start..gs.body_byte_end],
+            "{ return a + b }"
+        );
+        let c = "int mul(int a, int b) { return a * b; }\n";
+        assert!(resolve_symbol_span(c, "mul", false).is_ok());
+        let cpp = "int Box::get() { return 42; }\n";
+        assert!(resolve_symbol_span(cpp, "get", false).is_ok());
     }
 }

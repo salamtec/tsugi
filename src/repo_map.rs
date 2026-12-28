@@ -315,4 +315,21 @@ mod tests {
         assert!(eng.commit().is_err());
         let _ = fs::remove_dir_all(&dir);
     }
+
+    #[cfg(all(feature = "lang-go", feature = "lang-c", feature = "lang-cpp"))]
+    #[test]
+    fn maps_go_c_cpp_symbols() {
+        let go = "package p\nfunc Run() {}\n";
+        assert!(list_extra_lang_symbols(Path::new("run.go"), go)
+            .iter()
+            .any(|(_, s)| s.contains("func Run()")));
+        let c = "int calc(int x) { return x; }\n";
+        assert!(list_extra_lang_symbols(Path::new("calc.c"), c)
+            .iter()
+            .any(|(_, s)| s.contains("int calc(int x)")));
+        let cpp = "void App::start() {}\n";
+        assert!(list_extra_lang_symbols(Path::new("app.cpp"), cpp)
+            .iter()
+            .any(|(_, s)| s.contains("void App::start()")));
+    }
 }
