@@ -21,6 +21,7 @@ fn is_fn_kind(kind: &str) -> bool {
             | "method_definition"
             | "arrow_function"
             | "function_expression"
+            | "closure_expression"
     )
 }
 
@@ -53,6 +54,7 @@ fn walk_fn_complexity(
             | "match_expression"
             | "switch_statement"
             | "conditional_expression"
+            | "ternary_expression"
             | "try_statement"
     );
     if nest {
@@ -112,4 +114,28 @@ pub fn check_max_fn_complexity(
         ));
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn scores_boolean_chains_and_isolates_nested_fns() {
+        let rs = "fn f(a: bool, b: bool, c: bool) { if a && b && c || a { let _g = || { if a { if b {} } }; } }";
+        assert!(check_max_fn_complexity(Path::new("a.rs"), rs, 3).is_ok());
+        assert!(check_max_fn_complexity(Path::new("a.rs"), rs, 2).is_err());
+
+        let py = "def f(a, b, c):\n    if a and b or c:\n        def inner(x):\n            if x:\n                if x:\n                    return 1\n";
+        assert!(check_max_fn_complexity(Path::new("a.py"), py, 3).is_ok());
+        assert!(check_max_fn_complexity(Path::new("a.py"), py, 2).is_err());
+
+        let ts = "function f(a: boolean, b: boolean): number { return a && b ? 1 : 0; }";
+        assert!(check_max_fn_complexity(Path::new("a.ts"), ts, 2).is_ok());
+        assert!(check_max_fn_complexity(Path::new("a.ts"), ts, 1).is_err());
+
+        let js = "const f = (a, b) => { if (a || b) { return 1; } return 0; };";
+        assert!(check_max_fn_complexity(Path::new("a.js"), js, 2).is_ok());
+        assert!(check_max_fn_complexity(Path::new("a.js"), js, 1).is_err());
+    }
 }
