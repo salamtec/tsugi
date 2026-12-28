@@ -104,5 +104,13 @@ mod tests {
         let py_match = "def m(x):\n    match x:\n        case 1:\n            if x:\n                return 1\n        case _:\n            return 0\n";
         assert!(check_max_fn_complexity(Path::new("m.py"), py_match, 3).is_ok());
         assert!(check_max_fn_complexity(Path::new("m.py"), py_match, 2).is_err());
+
+        let py_lam = "def outer(x):\n    fn = lambda a, b: 1 if a else (2 if b else 3)\n    return fn(x, x)\n";
+        assert!(check_max_fn_complexity(Path::new("lam.py"), py_lam, 3).is_ok());
+        assert!(check_max_fn_complexity(Path::new("lam.py"), py_lam, 2).is_err());
+
+        let ts_do = "function d(a: number | null, b: number): number { do { b = a ?? b; } while (b < 0); return b; }";
+        assert!(check_max_fn_complexity(Path::new("d.ts"), ts_do, 2).is_ok());
+        assert!(check_max_fn_complexity(Path::new("d.ts"), ts_do, 1).is_err());
     }
 }
