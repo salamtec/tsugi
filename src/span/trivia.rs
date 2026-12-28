@@ -11,7 +11,9 @@ pub struct SymbolSpan {
     pub body_end: usize,
     pub body_byte_start: usize,
     pub body_byte_end: usize,
+    /// Exclusive 0-based ending line index of the symbol span.
     pub end: usize,
+    /// Exclusive 0-based ending line index used when deleting the symbol and trailing blank lines.
     pub delete_end: usize,
     pub outer_start: usize,
     pub outer_end: usize,
