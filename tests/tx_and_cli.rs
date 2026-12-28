@@ -102,3 +102,21 @@ fn cli_map_inspect_and_grep_smoke_utf8_crlf() {
 
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn rejects_parent_traversal_outside_workdir() {
+    let parent = make_temp_dir("escape_parent");
+    let workdir = parent.join("repo");
+    fs::create_dir_all(&workdir).unwrap();
+    let outside = parent.join("outside.rs");
+
+    let steps = [DummyStep {
+        rel: "../outside.rs",
+        fail: false,
+    }];
+    let res = execute_steps(&workdir, &DummyExec, &steps, false, 15);
+    assert!(res.is_err());
+    assert!(!outside.exists());
+
+    let _ = fs::remove_dir_all(&parent);
+}
