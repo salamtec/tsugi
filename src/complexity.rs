@@ -1,71 +1,32 @@
 use std::path::Path;
 
-fn lang_for_path(path: &Path) -> Option<tree_sitter::Language> {
-    match path.extension().and_then(|s| s.to_str()) {
-        Some("rs") => Some(tree_sitter_rust::LANGUAGE.into()),
-        Some("py") => Some(tree_sitter_python::LANGUAGE.into()),
-        Some("ts") => Some(tree_sitter_typescript::LANGUAGE_TYPESCRIPT.into()),
-        Some("tsx" | "js" | "jsx" | "mjs" | "cjs") => {
-            Some(tree_sitter_typescript::LANGUAGE_TSX.into())
-        }
-        _ => None,
-    }
-}
+use crate::lang::{lang_for_path, LangSpec};
 
-fn is_fn_kind(kind: &str) -> bool {
-    matches!(
-        kind,
-        "function_item"
-            | "function_definition"
-            | "function_declaration"
-            | "method_definition"
-            | "arrow_function"
-            | "function_expression"
-            | "closure_expression"
-    )
-}
-
-fn bool_op_tag<'a>(node: tree_sitter::Node<'a>, text: &'a str) -> Option<&'a str> {
+fn bool_op_tag<'a>(node: tree_sitter::Node<'a>, text: &'a str, spec: &LangSpec) -> Option<&'a str> {
     if !matches!(node.kind(), "binary_expression" | "boolean_operator") {
         return None;
     }
     let op = node.child_by_field_name("operator")?;
     let tok = op.utf8_text(text.as_bytes()).ok()?;
-    matches!(tok, "&&" | "||" | "and" | "or").then_some(tok)
+    spec.bool_ops.contains(&tok).then_some(tok)
 }
 
 fn walk_fn_complexity(
     node: tree_sitter::Node<'_>,
     text: &str,
+    spec: &LangSpec,
     depth: usize,
     parent_bool: Option<&str>,
     score: &mut usize,
 ) {
     let k = node.kind();
-    let nest = matches!(
-        k,
-        "if_expression"
-            | "if_statement"
-            | "for_expression"
-            | "for_statement"
-            | "while_expression"
-            | "while_statement"
-            | "loop_expression"
-            | "match_expression"
-            | "switch_statement"
-            | "conditional_expression"
-            | "ternary_expression"
-            | "try_statement"
-    );
+    let nest = spec.branch_kinds.contains(&k);
     if nest {
         *score += 1 + depth;
-    } else if matches!(
-        k,
-        "else_clause" | "elif_clause" | "catch_clause" | "except_clause"
-    ) {
+    } else if spec.flat_branch_kinds.contains(&k) {
         *score += 1;
     }
-    let cur_bool = bool_op_tag(node, text);
+    let cur_bool = bool_op_tag(node, text, spec);
     if let Some(op) = cur_bool {
         if parent_bool != Some(op) {
             *score += 1;
@@ -74,21 +35,21 @@ fn walk_fn_complexity(
     let next_depth = depth + usize::from(nest);
     let mut cur = node.walk();
     for ch in node.children(&mut cur) {
-        if !is_fn_kind(ch.kind()) {
-            walk_fn_complexity(ch, text, next_depth, cur_bool, score);
+        if !spec.fn_kinds.contains(&ch.kind()) {
+            walk_fn_complexity(ch, text, spec, next_depth, cur_bool, score);
         }
     }
 }
 
-fn collect_max_fn(node: tree_sitter::Node<'_>, text: &str, best: &mut usize) {
-    if is_fn_kind(node.kind()) {
+fn collect_max_fn(node: tree_sitter::Node<'_>, text: &str, spec: &LangSpec, best: &mut usize) {
+    if spec.fn_kinds.contains(&node.kind()) {
         let mut s = 0usize;
-        walk_fn_complexity(node, text, 0, None, &mut s);
+        walk_fn_complexity(node, text, spec, 0, None, &mut s);
         *best = (*best).max(s);
     }
     let mut cur = node.walk();
     for ch in node.children(&mut cur) {
-        collect_max_fn(ch, text, best);
+        collect_max_fn(ch, text, spec, best);
     }
 }
 
@@ -97,16 +58,18 @@ pub fn check_max_fn_complexity(
     text: &str,
     max_complexity: usize,
 ) -> Result<(), String> {
-    let Some(lang) = lang_for_path(path) else {
+    let Some(spec) = lang_for_path(path) else {
         return Ok(());
     };
     let mut parser = tree_sitter::Parser::new();
-    parser.set_language(&lang).map_err(|e| e.to_string())?;
+    parser
+        .set_language(&(spec.language)())
+        .map_err(|e| e.to_string())?;
     let Some(tree) = parser.parse(text, None) else {
         return Ok(());
     };
     let mut c = 0usize;
-    collect_max_fn(tree.root_node(), text, &mut c);
+    collect_max_fn(tree.root_node(), text, spec, &mut c);
     if c > max_complexity {
         return Err(format!(
             "Arborist check failed in {}: cognitive complexity {c} > {max_complexity}",
@@ -137,5 +100,9 @@ mod tests {
         let js = "const f = (a, b) => { if (a || b) { return 1; } return 0; };";
         assert!(check_max_fn_complexity(Path::new("a.js"), js, 2).is_ok());
         assert!(check_max_fn_complexity(Path::new("a.js"), js, 1).is_err());
+
+        let py_match = "def m(x):\n    match x:\n        case 1:\n            if x:\n                return 1\n        case _:\n            return 0\n";
+        assert!(check_max_fn_complexity(Path::new("m.py"), py_match, 3).is_ok());
+        assert!(check_max_fn_complexity(Path::new("m.py"), py_match, 2).is_err());
     }
 }

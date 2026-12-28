@@ -11,6 +11,7 @@ pub mod engine;
 pub mod grep;
 pub mod history;
 pub mod inspect;
+pub mod lang;
 pub mod repo_map;
 pub mod span;
 pub mod syntax;
