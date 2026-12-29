@@ -170,7 +170,13 @@ fn iter_target_files(root: &Path, ext_filter: Option<&str>, out: &mut Vec<PathBu
         }
         return;
     }
-    let Ok(rd) = fs::read_dir(root) else { return };
+    let rd = match fs::read_dir(root) {
+        Ok(rd) => rd,
+        Err(err) => {
+            eprintln!("map read_dir error for {}: {err}", root.display());
+            return;
+        }
+    };
     let mut entries: Vec<PathBuf> = rd.flatten().map(|e| e.path()).collect();
     entries.sort();
     for p in entries {

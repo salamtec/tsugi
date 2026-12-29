@@ -197,11 +197,15 @@ pub fn execute_steps<E: StepExecutor>(
     let mut buffers: BTreeMap<PathBuf, String> = BTreeMap::new();
     steps.iter().try_for_each(|step| {
         let full = resolve_contained(workdir, exec.rel_path(step))?;
-        (!buffers.contains_key(&full)).then(|| {
-            let orig = fs::read_to_string(&full).ok();
+        if !buffers.contains_key(&full) {
+            let orig = match fs::read_to_string(&full) {
+                Ok(text) => Some(text),
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+                Err(e) => return Err(format!("Failed to read {}: {e}", full.display())),
+            };
             buffers.insert(full.clone(), orig.clone().unwrap_or_default());
             backups.insert(full.clone(), orig);
-        });
+        }
         let next = exec.apply(&full, &buffers[&full], step)?;
         buffers.insert(full, next);
         Ok::<(), String>(())

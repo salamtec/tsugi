@@ -168,8 +168,13 @@ pub fn inspect_specs(
         if (enforce_root && !resolved.starts_with(&base_root)) || !resolved.is_file() {
             continue;
         }
-        let Ok(src) = fs::read_to_string(&resolved) else {
-            continue;
+        let src = match fs::read_to_string(&resolved) {
+            Ok(text) => text,
+            Err(err) if err.kind() == std::io::ErrorKind::InvalidData => continue,
+            Err(err) => {
+                eprintln!("inspect read error for {}: {err}", resolved.display());
+                continue;
+            }
         };
         let ext = resolved
             .extension()

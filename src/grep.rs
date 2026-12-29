@@ -21,8 +21,12 @@ fn collect_files(target: &Path, ext_filter: Option<&str>, out: &mut Vec<PathBuf>
         }
         return;
     }
-    let Ok(rd) = fs::read_dir(target) else {
-        return;
+    let rd = match fs::read_dir(target) {
+        Ok(rd) => rd,
+        Err(err) => {
+            eprintln!("grep read_dir error for {}: {err}", target.display());
+            return;
+        }
     };
     let mut entries: Vec<PathBuf> = rd.filter_map(|e| e.ok().map(|x| x.path())).collect();
     entries.sort();
@@ -89,8 +93,13 @@ pub fn grep_path(
     };
     let mut matches = Vec::new();
     for f in files {
-        let Ok(src) = fs::read_to_string(&f) else {
-            continue;
+        let src = match fs::read_to_string(&f) {
+            Ok(text) => text,
+            Err(err) if err.kind() == std::io::ErrorKind::InvalidData => continue,
+            Err(err) => {
+                eprintln!("grep read error for {}: {err}", f.display());
+                continue;
+            }
         };
         let mut owner = "module".to_string();
         for (i, line) in src.lines().enumerate() {
