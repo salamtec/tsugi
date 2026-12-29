@@ -253,10 +253,10 @@ pub fn run_map_cli<T: AsRef<str>>(args: &[T]) -> Result<String, String> {
     let mut files = Vec::new();
     iter_target_files(Path::new(&target), ext_filter.as_deref(), &mut files);
     if as_json {
-        let all: Vec<MapEntry> = files
-            .iter()
-            .flat_map(|f| build_file_map(f).unwrap_or_default())
-            .collect();
+        let mut all: Vec<MapEntry> = Vec::new();
+        for f in &files {
+            all.extend(build_file_map(f)?);
+        }
         return Ok(format_json(&all));
     }
     Ok(format_repo_map(&files))
