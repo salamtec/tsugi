@@ -31,12 +31,14 @@ pub(crate) fn run_check_deps_cli(args: &[String]) -> Result<String, String> {
     tsugi::opcode_table::run_check_deps_flexible(args)
 }
 
-pub(crate) fn run_prune_cli(rest: &[String]) -> Result<String, String> {
+pub(crate) fn run_prune_cli(args: &[String]) -> Result<String, String> {
+    let (exts, rest) = tsugi::opcode_table::split_ext_flag(args)?;
     if rest.len() != 2 {
-        return Err("Usage: tsugi prune <dir> <symbol>".to_string());
+        return Err("Usage: tsugi prune <dir> <symbol> [--ext rs,py]".to_string());
     }
+    let ext_refs: Vec<&str> = exts.iter().map(String::as_str).collect();
     let mut files = Vec::new();
-    collect_rs_sources(Path::new(&rest[0]), &mut files);
+    tsugi::opcode_table::collect_sources_with_exts(Path::new(&rest[0]), &ext_refs, &mut files);
     if tsugi::features::can_safely_prune(&files, &rest[1]) {
         Ok(format!("safe to prune {}", rest[1]))
     } else {
