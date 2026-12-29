@@ -36,13 +36,3 @@ pub fn run_grep(rest: &[String]) -> Result<String, String> {
     let matches = grep_path(pat, root, ext.as_deref(), ignore_case);
     Ok(format_grep_matches(&matches, as_json))
 }
-
-pub fn run_completions(rest: &[String]) -> Result<String, String> {
-    match rest.first().map(String::as_str).unwrap_or("") {
-        "bash" => Ok("complete -W \"inspect map grep replace undo pb1 pb2 completions mcp\" tsugi".to_string()),
-        "zsh" => Ok("#compdef tsugi\n_arguments '1:command:(inspect map grep replace undo pb1 pb2 completions mcp)'".to_string()),
-        "fish" => Ok("for c in inspect map grep replace undo pb1 pb2 completions mcp\n  complete -c tsugi -f -a $c\nend".to_string()),
-        "powershell" => Ok("Register-ArgumentCompleter -Native -CommandName tsugi -ScriptBlock { param($w,$a,$c) 'inspect','map','grep','replace','undo','pb1','pb2','completions','mcp' | Where-Object { $_ -like \"$w*\" } }".to_string()),
-        _ => Err("usage: tsugi completions <bash|zsh|fish|powershell>".to_string()),
-    }
-}

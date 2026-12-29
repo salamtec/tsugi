@@ -44,7 +44,7 @@ pub trait PatchEngine {
 }
 
 pub use batch_exec::{check_edition_header, execute_steps, StepExecutor};
-pub use batch_ops::run_replace_cli;
+pub use batch_ops::{run_map, run_replace};
 pub use engine::prepend_line_if_missing;
 pub use engine::BufferedEngine;
 pub use grep::{format_grep_matches, grep_path, GrepMatch};

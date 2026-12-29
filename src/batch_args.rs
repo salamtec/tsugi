@@ -166,28 +166,6 @@ pub struct ReplaceArgs {
     pub max_lines: Option<std::num::NonZeroUsize>,
 }
 
-impl ReplaceArgs {
-    /// Converts typed options into canonical tokens for `run_replace_cli`.
-    pub fn to_cli_args(&self) -> Vec<String> {
-        let mut out = vec![
-            self.file.to_string_lossy().into_owned(),
-            self.old.clone(),
-            self.new.clone(),
-        ];
-        if self.allow_multiple {
-            out.push("--allow-multiple".to_string());
-        }
-        if self.dry_run {
-            out.push("--dry-run".to_string());
-        }
-        if let Some(n) = self.max_lines {
-            out.push("--max-lines".to_string());
-            out.push(n.to_string());
-        }
-        out
-    }
-}
-
 /// Arguments for AST-aware pattern search across files.
 #[derive(Args, Clone, Debug)]
 pub struct GrepArgs {

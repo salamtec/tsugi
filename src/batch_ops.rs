@@ -16,43 +16,14 @@ fn split_parent_and_rel(file_arg: &str) -> (PathBuf, String) {
     (PathBuf::from("."), file_arg.to_string())
 }
 
-pub fn run_replace_cli(rest: &[String]) -> Result<String, String> {
-    let mut allow_multiple = false;
-    let mut dry_run = false;
-    let mut max_lines: usize = 299;
-    let mut pos = Vec::new();
-    let mut i = 0usize;
-    while i < rest.len() {
-        match rest[i].as_str() {
-            "--allow-multiple" => {
-                allow_multiple = true;
-                i += 1;
-            }
-            "--dry-run" => {
-                dry_run = true;
-                i += 1;
-            }
-            "--max-lines" if i + 1 < rest.len() => {
-                max_lines = rest[i + 1].parse().unwrap_or(299);
-                i += 2;
-            }
-            "--no-check" | "--interactive" => i += 1,
-            other => {
-                pos.push(other.to_string());
-                i += 1;
-            }
-        }
-    }
-    if pos.len() < 3 {
-        return Err(
-            "usage: tsugi replace <file> <old> <new> [--allow-multiple] [--dry-run]".to_string(),
-        );
-    }
-    let (workdir, rel) = split_parent_and_rel(&pos[0]);
+pub fn run_replace(args: &crate::ReplaceArgs) -> Result<String, String> {
+    let max_lines = args.max_lines.map_or(299, std::num::NonZeroUsize::get);
+    let file_str = args.file.to_string_lossy();
+    let (workdir, rel) = split_parent_and_rel(&file_str);
     let full = workdir.join(&rel);
     let current =
         fs::read_to_string(&full).map_err(|e| format!("Failed to read {}: {e}", full.display()))?;
-    let projected = current.replace(&pos[1], &pos[2]);
+    let projected = current.replace(&args.old, &args.new);
     if projected.lines().count() > max_lines {
         return Err(format!(
             "{} has {} lines (limit {max_lines})",
@@ -63,13 +34,26 @@ pub fn run_replace_cli(rest: &[String]) -> Result<String, String> {
     let mut engine = BufferedEngine::new(workdir);
     engine.stage(PatchOp::ReplaceExact {
         path: rel.clone(),
-        old: pos[1].clone(),
-        new: pos[2].clone(),
-        allow_multiple,
+        old: args.old.clone(),
+        new: args.new.clone(),
+        allow_multiple: args.allow_multiple,
     })?;
-    if dry_run {
+    if args.dry_run {
         return Ok(format!("replace dry-run OK ({rel})"));
     }
     let applied = engine.commit()?;
     Ok(format!("replace applied ({applied} op)"))
+}
+
+/// Prints a structural symbol map using typed CLI arguments.
+pub fn run_map(args: &crate::MapArgs) -> Result<String, String> {
+    let mut tokens = vec![args.target.to_string_lossy().into_owned()];
+    if let Some(ext) = &args.ext {
+        tokens.push("--ext".to_string());
+        tokens.push(ext.clone());
+    }
+    if args.json {
+        tokens.push("--json".to_string());
+    }
+    crate::repo_map::run_map_cli(&tokens)
 }

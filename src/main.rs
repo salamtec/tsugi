@@ -4,14 +4,13 @@ mod cli_ro;
 mod dsl;
 mod mcp;
 
-use cli_aux::run_completions;
 use dsl::{parse_stream, BatchStep};
 use mcp::run_mcp_stdio;
 use std::collections::BTreeMap;
 use std::fs;
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
-use tsugi::{check_edition_header, execute_steps, run_replace_cli, PatchOp, StepExecutor};
+use tsugi::{check_edition_header, execute_steps, run_replace, PatchOp, StepExecutor};
 
 struct CoreExec;
 
@@ -155,10 +154,7 @@ enum Commands {
     Map(tsugi::MapArgs),
     /// Generate shell completion scripts
     #[command(next_help_heading = "Utility")]
-    Completions {
-        #[command(flatten)]
-        spec: tsugi::SpecArgs,
-    },
+    Completions { shell: Shell },
     /// Run the MCP stdio server
     Mcp,
     /// Execute a PB1 batch patch stream
@@ -184,32 +180,12 @@ fn main() {
         Commands::Grep(args) => run_grep_with_ast(&args.to_cli_args()),
         Commands::Undo { spec } => run_undo_with_diff(&spec.items),
         Commands::Inspect { spec } => run_inspect_with_deps(&spec.items),
-        Commands::Replace(args) => run_replace_cli(&args.to_cli_args()),
+        Commands::Replace(args) => run_replace(&args),
         Commands::Map(args) => run_map_with_ignore(&args.to_cli_args()),
-        Commands::Completions { spec } => match spec.items.first().map(String::as_str) {
-            Some("bash") => {
-                generate(Shell::Bash, &mut Cli::command(), "tsugi", &mut io::stdout());
-                Ok(String::new())
-            }
-            Some("zsh") => {
-                generate(Shell::Zsh, &mut Cli::command(), "tsugi", &mut io::stdout());
-                Ok(String::new())
-            }
-            Some("fish") => {
-                generate(Shell::Fish, &mut Cli::command(), "tsugi", &mut io::stdout());
-                Ok(String::new())
-            }
-            Some("powershell") => {
-                generate(
-                    Shell::PowerShell,
-                    &mut Cli::command(),
-                    "tsugi",
-                    &mut io::stdout(),
-                );
-                Ok(String::new())
-            }
-            _ => run_completions(&spec.items),
-        },
+        Commands::Completions { shell } => {
+            generate(shell, &mut Cli::command(), "tsugi", &mut io::stdout());
+            Ok(String::new())
+        }
         Commands::Mcp => run_mcp_stdio(),
         Commands::Pb1(args) => args
             .try_to_cli_args()
