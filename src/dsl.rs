@@ -65,15 +65,21 @@ fn parse_pb1_op(lines: &[&str], idx: usize, path: String) -> Result<(BatchStep, 
 
 fn parse_pb2_op(lines: &[&str], idx: usize, path: String) -> Result<(BatchStep, usize), String> {
     let line = lines[idx];
-    if let Some(imp) = line.strip_prefix("+U ") {
-        let op = PatchOp::EnsureImport {
-            path,
-            line: imp.trim().to_string(),
-        };
-        return Ok((BatchStep::Op(op), idx + 1));
+    if let Some(spec) = tsugi::opcode_table::lookup_core_opcode(line) {
+        if spec.action == tsugi::opcode_table::CoreOpcodeAction::EnsureImport {
+            let imp = &line[spec.prefix.len()..];
+            let op = PatchOp::EnsureImport {
+                path,
+                line: imp.trim().to_string(),
+            };
+            return Ok((BatchStep::Op(op), idx + 1));
+        }
     }
-    if line == "W <<" {
-        let end = find_marker(lines, idx + 1, ">>>")
+    if let Some(spec) = tsugi::opcode_table::lookup_core_opcode(line).filter(|s| {
+        s.action == tsugi::opcode_table::CoreOpcodeAction::WriteFile && line == s.prefix
+    }) {
+        let marker = spec.terminator.unwrap_or(">>>");
+        let end = find_marker(lines, idx + 1, marker)
             .ok_or_else(|| format!("pb2 line {}: unterminated W << block", idx + 1))?;
         let op = PatchOp::WriteFile {
             path,

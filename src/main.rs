@@ -182,21 +182,7 @@ enum Commands {
 }
 
 fn collect_rs_sources(dir: &Path, out: &mut Vec<(PathBuf, String)>) {
-    for entry in tsugi::repo_map::read_sorted_dir_paths_with_ignore(dir, "scan", true) {
-        let name = entry.file_name().and_then(|n| n.to_str()).unwrap_or("");
-        if matches!(name, ".git" | "target" | ".venv" | "node_modules") {
-            continue;
-        }
-        if entry.is_dir() {
-            collect_rs_sources(&entry, out);
-        } else if entry.extension().and_then(|e| e.to_str()) == Some("rs") {
-            match fs::read_to_string(&entry) {
-                Ok(text) => out.push((entry, text)),
-                Err(err) if err.kind() == std::io::ErrorKind::InvalidData => {}
-                Err(err) => eprintln!("scan read error for {}: {err}", entry.display()),
-            }
-        }
-    }
+    tsugi::opcode_table::collect_sources_with_exts(dir, &["rs"], out);
 }
 
 fn run_api_diff_cli(rest: &[String]) -> Result<String, String> {
@@ -218,32 +204,8 @@ fn run_api_diff_cli(rest: &[String]) -> Result<String, String> {
     Ok(lines.join("\n"))
 }
 
-fn run_check_deps_cli(rest: &[String]) -> Result<String, String> {
-    if rest.len() != 3 {
-        return Err("Usage: tsugi check-deps <dir> <from_prefix> <forbidden_token>".to_string());
-    }
-    let mut files = Vec::new();
-    collect_rs_sources(Path::new(&rest[0]), &mut files);
-    let rule = tsugi::features::ForbiddenEdge {
-        from_prefix: rest[1].clone(),
-        to_token: rest[2].clone(),
-    };
-    let violations = tsugi::features::check_arch_deps(&files, &[rule]);
-    if violations.is_empty() {
-        return Ok("ok".to_string());
-    }
-    let msg: Vec<String> = violations
-        .into_iter()
-        .map(|v| {
-            format!(
-                "{}:{}: forbidden import {}",
-                v.file.display(),
-                v.line,
-                v.token
-            )
-        })
-        .collect();
-    Err(msg.join("\n"))
+fn run_check_deps_cli(args: &[String]) -> Result<String, String> {
+    tsugi::opcode_table::run_check_deps_flexible(args)
 }
 
 fn run_prune_cli(rest: &[String]) -> Result<String, String> {

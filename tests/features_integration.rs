@@ -195,3 +195,48 @@ fn core_cli_flags_ast_no_ignore_and_undo_diff_work() {
     );
     assert!(String::from_utf8_lossy(&undo_out.stdout).contains("-let a = 2;\n+let a = 1;\n"));
 }
+
+#[test]
+fn opcode_table_deps_file_and_ext_filter_work() {
+    use tsugi::opcode_table::{
+        lookup_core_opcode, parse_deps_rules, split_ext_flag, CoreOpcodeAction,
+    };
+
+    let write_spec = lookup_core_opcode("W <<").unwrap();
+    assert_eq!(write_spec.action, CoreOpcodeAction::WriteFile);
+    assert_eq!(write_spec.terminator, Some(">>>"));
+    let eq_spec = lookup_core_opcode("= foo <<").unwrap();
+    assert_eq!(eq_spec.action, CoreOpcodeAction::ExactBlock);
+    assert_eq!(eq_spec.terminator, Some("==="));
+
+    let parsed = parse_deps_rules("# comment\nsrc/core/ -> ui_layer\n").unwrap();
+    assert_eq!(parsed.len(), 1);
+    assert_eq!(parsed[0].from_prefix, "src/core/");
+    assert_eq!(parsed[0].to_token, "ui_layer");
+    assert!(parse_deps_rules("broken rule without arrow").is_err());
+
+    let args = vec!["--ext".into(), "py,ts".into(), "dir".into()];
+    let (exts, rest) = split_ext_flag(&args).unwrap();
+    assert_eq!(exts, vec!["py", "ts"]);
+    assert_eq!(rest, vec!["dir"]);
+
+    let tmp = tempfile::tempdir().unwrap();
+    let core_dir = tmp.path().join("src").join("core");
+    std::fs::create_dir_all(&core_dir).unwrap();
+    std::fs::write(core_dir.join("svc.py"), "import ui_layer\n").unwrap();
+    let prefix = core_dir.to_string_lossy().replace('\\', "/");
+    std::fs::write(
+        tmp.path().join(".tsugi-deps"),
+        format!("{prefix} -> ui_layer\n"),
+    )
+    .unwrap();
+
+    let bin = env!("CARGO_BIN_EXE_tsugi");
+    let fail = std::process::Command::new(bin)
+        .args(["check-deps", tmp.path().to_str().unwrap(), "--ext", "py"])
+        .output()
+        .unwrap();
+    assert!(!fail.status.success());
+    let stderr = String::from_utf8_lossy(&fail.stderr);
+    assert!(stderr.contains("forbidden import ui_layer"), "{stderr}");
+}
