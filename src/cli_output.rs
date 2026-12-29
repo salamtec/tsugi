@@ -1,5 +1,14 @@
 use std::fs;
+use std::io;
 use std::path::{Path, PathBuf};
+
+fn read_optional_file(path: &Path) -> Result<String, String> {
+    match fs::read_to_string(path) {
+        Ok(text) => Ok(text),
+        Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(String::new()),
+        Err(err) => Err(format!("Failed to read {}: {err}", path.display())),
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum BatchMode {
@@ -20,15 +29,15 @@ impl BatchMode {
     }
 }
 
-pub(crate) fn extract_batch_target_paths(args: &tsugi::BatchArgs) -> Vec<PathBuf> {
+pub(crate) fn extract_batch_target_paths(args: &tsugi::BatchArgs) -> Result<Vec<PathBuf>, String> {
     let mut paths = Vec::new();
     let Some(src) = args.source.as_deref() else {
-        return paths;
+        return Ok(paths);
     };
     if src == "-" {
-        return paths;
+        return Ok(paths);
     }
-    let content = fs::read_to_string(src).unwrap_or_default();
+    let content = fs::read_to_string(src).map_err(|err| format!("Failed to read {src}: {err}"))?;
     let workdir = args.workdir.clone().unwrap_or_else(|| PathBuf::from("."));
     for line in content.lines() {
         if let Some(rel) = line.strip_prefix("@ ") {
@@ -38,7 +47,7 @@ pub(crate) fn extract_batch_target_paths(args: &tsugi::BatchArgs) -> Vec<PathBuf
             }
         }
     }
-    paths
+    Ok(paths)
 }
 
 pub(crate) fn run_batch_diff_preview(
@@ -46,14 +55,12 @@ pub(crate) fn run_batch_diff_preview(
     args: &tsugi::BatchArgs,
     run_fn: fn(BatchMode, &tsugi::BatchArgs) -> Result<String, String>,
 ) -> Result<String, String> {
-    let targets = extract_batch_target_paths(args);
-    let before: Vec<(PathBuf, String)> = targets
-        .into_iter()
-        .map(|p| {
-            let text = fs::read_to_string(&p).unwrap_or_default();
-            (p, text)
-        })
-        .collect();
+    let targets = extract_batch_target_paths(args)?;
+    let mut before = Vec::with_capacity(targets.len());
+    for p in targets {
+        let text = read_optional_file(&p)?;
+        before.push((p, text));
+    }
     if before.is_empty() {
         let mut dry_args = args.clone();
         dry_args.dry_run = true;
@@ -67,7 +74,7 @@ pub(crate) fn run_batch_diff_preview(
     let msg = run_fn(mode, args)?;
     let mut diffs = Vec::new();
     for (p, old_text) in before {
-        let new_text = fs::read_to_string(&p).unwrap_or_default();
+        let new_text = read_optional_file(&p)?;
         if old_text != new_text {
             fs::write(&p, &old_text)
                 .map_err(|err| format!("Failed to restore {}: {err}", p.display()))?;
