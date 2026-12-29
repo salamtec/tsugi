@@ -82,19 +82,6 @@ fn build_span(item: Node<'_>, outer: Node<'_>, lines: &[&str], is_py: bool) -> S
     }
 }
 
-#[cfg(test)]
-mod delete_span_tests {
-    use super::resolve_symbol_span;
-
-    #[test]
-    fn consumes_pep8_double_blank_lines_after_deleted_python_fn() {
-        let src = "def first():\n    return 1\n\n\ndef second():\n    return 2\n";
-        let span = resolve_symbol_span(src, "first", true).unwrap();
-        let lines: Vec<&str> = src.lines().collect();
-        assert_eq!(lines[span.delete_end], "def second():");
-    }
-}
-
 fn parse_tree(src: &str, lang: Language) -> Option<tree_sitter::Tree> {
     let mut parser = Parser::new();
     parser.set_language(&lang).ok()?;
@@ -246,4 +233,17 @@ pub fn resolve_extra_lang_span(
         }
     }
     None
+}
+
+#[cfg(test)]
+mod delete_span_tests {
+    use super::resolve_symbol_span;
+
+    #[test]
+    fn consumes_pep8_double_blank_lines_after_deleted_python_fn() {
+        let src = "def first():\n    return 1\n\n\ndef second():\n    return 2\n";
+        let span = resolve_symbol_span(src, "first", true).unwrap();
+        let lines: Vec<&str> = src.lines().collect();
+        assert_eq!(lines[span.delete_end], "def second():");
+    }
 }
