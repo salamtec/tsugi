@@ -254,3 +254,23 @@ pub fn read_sorted_dir_paths_with_ignore(
     entries.sort();
     entries
 }
+
+/// Checks forbidden dependency edges using typed CLI arguments.
+pub fn run_check_deps(args: &crate::CheckDepsArgs) -> Result<String, String> {
+    let mut tokens = vec![args.target.to_string_lossy().into_owned()];
+    if let Some(from) = &args.from_prefix {
+        tokens.push(from.clone());
+    }
+    if let Some(forbid) = &args.forbid_import {
+        tokens.push(forbid.clone());
+    }
+    if let Some(rules) = &args.rules {
+        tokens.push("--rules".to_string());
+        tokens.push(rules.to_string_lossy().into_owned());
+    }
+    if let Some(ext) = &args.ext {
+        tokens.push("--ext".to_string());
+        tokens.push(ext.clone());
+    }
+    run_check_deps_flexible(&tokens)
+}

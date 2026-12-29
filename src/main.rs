@@ -117,10 +117,7 @@ enum Commands {
     #[command(next_help_heading = "Diagnostics & Inspection")]
     ApiDiff(tsugi::ApiDiffArgs),
     /// Check forbidden module import edges
-    CheckDeps {
-        #[command(flatten)]
-        spec: tsugi::SpecArgs,
-    },
+    CheckDeps(tsugi::CheckDepsArgs),
     /// Check whether a symbol has zero non-test references
     Prune(tsugi::PruneArgs),
     /// Print intra-file caller -> callee edges
@@ -157,15 +154,15 @@ enum Commands {
 }
 
 use cli_ro::{
-    run_batch_with_diff, run_calls_cli, run_check_deps_cli, run_grep_with_ast,
-    run_inspect_with_deps, run_map_with_ignore, run_undo_with_diff,
+    run_batch_with_diff, run_calls_cli, run_grep_with_ast, run_inspect_with_deps,
+    run_map_with_ignore, run_undo_with_diff,
 };
 
 fn main() {
     let cli = Cli::parse();
     let res = match cli.command {
         Commands::ApiDiff(args) => crate::cli_output::format_api_diff_output(&args),
-        Commands::CheckDeps { spec } => run_check_deps_cli(&spec.items),
+        Commands::CheckDeps(args) => tsugi::opcode_table::run_check_deps(&args),
         Commands::Prune(args) => crate::cli_output::format_prune_output(&args),
         Commands::Calls(args) => run_calls_cli(&args),
         Commands::Grep(args) => run_grep_with_ast(&args.to_cli_args()),

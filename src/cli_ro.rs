@@ -8,10 +8,6 @@ pub(crate) fn collect_rs_sources(dir: &Path, out: &mut Vec<(PathBuf, String)>) {
     tsugi::opcode_table::collect_sources_with_exts(dir, &["rs"], out);
 }
 
-pub(crate) fn run_check_deps_cli(args: &[String]) -> Result<String, String> {
-    tsugi::opcode_table::run_check_deps_flexible(args)
-}
-
 pub(crate) fn run_grep_with_ast(args: &[String]) -> Result<String, String> {
     let mut mode: Option<tsugi::features::AstFilter> = None;
     let mut rest = Vec::with_capacity(args.len());
