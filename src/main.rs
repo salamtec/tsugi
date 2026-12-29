@@ -172,7 +172,7 @@ fn main() {
             ..Default::default()
         }),
         Commands::Replace(args) => run_replace(&args),
-        Commands::Map(args) => run_map_with_ignore(&args.to_cli_args()),
+        Commands::Map(args) => run_map_with_ignore(&args),
         Commands::Completions { shell } => {
             generate(shell, &mut Cli::command(), "tsugi", &mut io::stdout());
             Ok(String::new())

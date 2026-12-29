@@ -262,21 +262,3 @@ pub struct ApiDiffArgs {
     #[arg(long)]
     pub json: bool,
 }
-
-impl MapArgs {
-    /// Converts typed options into canonical tokens for `run_map_cli`.
-    pub fn to_cli_args(&self) -> Vec<String> {
-        let mut out = vec![self.target.to_string_lossy().into_owned()];
-        if let Some(ext) = &self.ext {
-            out.push("--ext".to_string());
-            out.push(ext.clone());
-        }
-        if self.no_ignore {
-            out.push("--no-ignore".to_string());
-        }
-        if self.json {
-            out.push("--json".to_string());
-        }
-        out
-    }
-}

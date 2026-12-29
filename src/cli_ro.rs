@@ -65,23 +65,27 @@ pub(crate) fn run_inspect_with_deps(args: &InspectArgs) -> Result<String, String
     Ok(format!("{base}\n--- deps ---\n{}", deps.join("\n")))
 }
 
-pub(crate) fn run_map_with_ignore(args: &[String]) -> Result<String, String> {
-    let no_ignore = args.iter().any(|a| a == "--no-ignore");
-    let clean: Vec<String> = args
-        .iter()
-        .filter(|a| *a != "--no-ignore")
-        .cloned()
-        .collect();
-    if !no_ignore {
+pub(crate) fn run_map_with_ignore(args: &tsugi::MapArgs) -> Result<String, String> {
+    let mut clean = vec![args.target.to_string_lossy().into_owned()];
+    if let Some(ext) = &args.ext {
+        clean.push("--ext".to_string());
+        clean.push(ext.clone());
+    }
+    if args.json {
+        clean.push("--json".to_string());
+    }
+    if !args.no_ignore {
         return run_map_cli(&clean);
     }
-    let root = clean.first().map(String::as_str).unwrap_or(".");
-    let entries = tsugi::repo_map::read_sorted_dir_paths_with_ignore(Path::new(root), "map", false);
+    let entries = tsugi::repo_map::read_sorted_dir_paths_with_ignore(&args.target, "map", false);
     let lines: Vec<String> = entries
         .into_iter()
         .map(|p| p.display().to_string())
         .collect();
-    Ok(lines.join("\n"))
+    Ok(lines.join(
+        "
+",
+    ))
 }
 
 pub(crate) fn run_undo_with_diff(args: &[String]) -> Result<String, String> {
