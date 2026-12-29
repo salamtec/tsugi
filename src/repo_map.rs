@@ -231,16 +231,16 @@ fn format_json(entries: &[MapEntry]) -> String {
     format!("[{}]", items.join(","))
 }
 
-pub fn run_map_cli(args: &[String]) -> Result<String, String> {
+pub fn run_map_cli<T: AsRef<str>>(args: &[T]) -> Result<String, String> {
     let (mut target, mut ext_filter, mut as_json, mut i) = (".".to_string(), None, false, 0);
     while i < args.len() {
-        match args[i].as_str() {
+        match args[i].as_ref() {
             "--json" => {
                 as_json = true;
                 i += 1;
             }
             "--ext" if i + 1 < args.len() => {
-                ext_filter = Some(args[i + 1].clone());
+                ext_filter = Some(args[i + 1].as_ref().to_string());
                 i += 2;
             }
             other if !other.starts_with('-') => {

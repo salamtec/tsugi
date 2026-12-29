@@ -146,8 +146,8 @@ fn locate_span(src: &str, ext: &str, owner: Option<&str>, name: &str) -> Option<
 }
 
 /// Extracts AST definitions matching `specs` under `root`.
-pub fn inspect_specs(
-    specs: &[String],
+pub fn inspect_specs<T: AsRef<str>>(
+    specs: &[T],
     impl_for: Option<&str>,
     root: Option<&Path>,
 ) -> Vec<InspectRecord> {
@@ -158,7 +158,7 @@ pub fn inspect_specs(
         .unwrap_or_else(|_| PathBuf::from("."));
     let mut records = Vec::new();
     for spec in specs {
-        let Some((f_str, item_name)) = spec.split_once(':') else {
+        let Some((f_str, item_name)) = spec.as_ref().split_once(':') else {
             continue;
         };
         let p = Path::new(f_str);

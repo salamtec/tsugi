@@ -1,19 +1,19 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-pub(crate) fn extract_batch_target_paths(args: &[String]) -> Vec<PathBuf> {
+pub(crate) fn extract_batch_target_paths<T: AsRef<str>>(args: &[T]) -> Vec<PathBuf> {
     let mut paths = Vec::new();
     let Some(first) = args.first() else {
         return paths;
     };
-    if first == "-" {
+    if first.as_ref() == "-" {
         return paths;
     }
-    let content = fs::read_to_string(first).unwrap_or_default();
+    let content = fs::read_to_string(first.as_ref()).unwrap_or_default();
     let workdir = args
         .windows(2)
-        .find(|w| w[0] == "--workdir")
-        .map(|w| PathBuf::from(&w[1]))
+        .find(|w| w[0].as_ref() == "--workdir")
+        .map(|w| PathBuf::from(w[1].as_ref()))
         .unwrap_or_else(|| PathBuf::from("."));
     for line in content.lines() {
         if let Some(rel) = line.strip_prefix("@ ") {
@@ -26,9 +26,9 @@ pub(crate) fn extract_batch_target_paths(args: &[String]) -> Vec<PathBuf> {
     paths
 }
 
-pub(crate) fn run_batch_diff_preview(
+pub(crate) fn run_batch_diff_preview<T: AsRef<str>>(
     mode: &str,
-    forwarded: &[String],
+    forwarded: &[T],
     run_fn: fn(&str, &[String]) -> Result<String, String>,
 ) -> Result<String, String> {
     let targets = extract_batch_target_paths(forwarded);
@@ -40,7 +40,7 @@ pub(crate) fn run_batch_diff_preview(
         })
         .collect();
     if before.is_empty() {
-        let mut dry = forwarded.to_vec();
+        let mut dry: Vec<String> = forwarded.iter().map(|s| s.as_ref().to_string()).collect();
         if !dry.iter().any(|a| a == "--dry-run") {
             dry.push("--dry-run".to_string());
         }
@@ -51,7 +51,8 @@ pub(crate) fn run_batch_diff_preview(
             &msg,
         ));
     }
-    let msg = run_fn(mode, forwarded)?;
+    let owned_fwd: Vec<String> = forwarded.iter().map(|s| s.as_ref().to_string()).collect();
+    let msg = run_fn(mode, &owned_fwd)?;
     let mut diffs = Vec::new();
     for (p, old_text) in before {
         let new_text = fs::read_to_string(&p).unwrap_or_default();

@@ -215,7 +215,7 @@ fn opcode_table_deps_file_and_ext_filter_work() {
     assert_eq!(parsed[0].to_token, "ui_layer");
     assert!(parse_deps_rules("broken rule without arrow").is_err());
 
-    let args = vec!["--ext".into(), "py,ts".into(), "dir".into()];
+    let args: Vec<String> = vec!["--ext".into(), "py,ts".into(), "dir".into()];
     let (exts, rest) = split_ext_flag(&args).unwrap();
     assert_eq!(exts, vec!["py", "ts"]);
     assert_eq!(rest, vec!["dir"]);

@@ -109,7 +109,7 @@ pub(crate) struct BatchCliFlags {
     pub(crate) forwarded: Vec<String>,
 }
 
-pub(crate) fn parse_batch_cli_flags(args: &[String]) -> Result<BatchCliFlags, String> {
+pub(crate) fn parse_batch_cli_flags<T: AsRef<str>>(args: &[T]) -> Result<BatchCliFlags, String> {
     let mut wants_diff = false;
     let mut policy = tsugi::policy::WritePolicy::load(Path::new("."));
     let mut forwarded = Vec::with_capacity(args.len());
@@ -124,14 +124,14 @@ pub(crate) fn parse_batch_cli_flags(args: &[String]) -> Result<BatchCliFlags, St
     })
 }
 
-fn consume_batch_flag(
-    args: &[String],
+fn consume_batch_flag<T: AsRef<str>>(
+    args: &[T],
     i: usize,
     wants_diff: &mut bool,
     policy: &mut tsugi::policy::WritePolicy,
     forwarded: &mut Vec<String>,
 ) -> Result<usize, String> {
-    match args[i].as_str() {
+    match args[i].as_ref() {
         "--diff" => {
             *wants_diff = true;
             Ok(i + 1)
@@ -140,15 +140,17 @@ fn consume_batch_flag(
             let val = args
                 .get(i + 1)
                 .ok_or_else(|| "Missing value for --max-lines <N>".to_string())?;
-            policy.max_lines = val
+            let val_s = val.as_ref();
+            policy.max_lines = val_s
                 .parse()
-                .map_err(|err| format!("Invalid --max-lines '{val}': {err}"))?;
+                .map_err(|err| format!("Invalid --max-lines '{val_s}': {err}"))?;
             Ok(i + 2)
         }
         "--count-lines" => {
             let val = args
                 .get(i + 1)
-                .ok_or_else(|| "Missing value for --count-lines <all|nonblank|code>".to_string())?;
+                .ok_or_else(|| "Missing value for --count-lines <all|nonblank|code>".to_string())?
+                .as_ref();
             policy.count_lines = tsugi::policy::LineCountMode::parse(val)?;
             Ok(i + 2)
         }
@@ -157,6 +159,7 @@ fn consume_batch_flag(
                 .get(i + 1)
                 .ok_or_else(|| "Missing value for --limit-ext <rs,py,ts>".to_string())?;
             policy.limit_exts = val
+                .as_ref()
                 .split(',')
                 .map(str::trim)
                 .filter(|s| !s.is_empty())
@@ -165,13 +168,13 @@ fn consume_batch_flag(
             Ok(i + 2)
         }
         _ => {
-            forwarded.push(args[i].clone());
+            forwarded.push(args[i].as_ref().to_string());
             Ok(i + 1)
         }
     }
 }
 
-pub(crate) fn run_batch_with_diff(mode: &str, args: &[String]) -> Result<String, String> {
+pub(crate) fn run_batch_with_diff<T: AsRef<str>>(mode: &str, args: &[T]) -> Result<String, String> {
     let parsed = parse_batch_cli_flags(args)?;
     if parsed.policy.max_lines == 0 {
         return Err("--max-lines must be > 0".to_string());

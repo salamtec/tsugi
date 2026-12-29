@@ -51,14 +51,14 @@ impl StepExecutor for CoreExec {
     fn finalize(&self, _steps: &[Self::Step], _buffers: &mut BTreeMap<PathBuf, String>) {}
 }
 
-fn run_batch_mode(mode: &str, rest: &[String]) -> Result<String, String> {
+fn run_batch_mode<T: AsRef<str>>(mode: &str, rest: &[T]) -> Result<String, String> {
     let (mut workdir, mut source, mut dry_run, mut i) = (PathBuf::from("."), None, false, 0usize);
     while i < rest.len() {
-        let cur = rest[i].as_str();
+        let cur = rest[i].as_ref();
         let has_next = i + 1 < rest.len();
         (cur == "--workdir" && has_next)
             .then(|| {
-                workdir = PathBuf::from(&rest[i + 1]);
+                workdir = PathBuf::from(rest[i + 1].as_ref());
                 i += 2;
             })
             .or_else(|| {
@@ -68,7 +68,7 @@ fn run_batch_mode(mode: &str, rest: &[String]) -> Result<String, String> {
                 })
             })
             .unwrap_or_else(|| {
-                source = Some(rest[i].clone());
+                source = Some(rest[i].as_ref().to_string());
                 i += 1;
             });
     }

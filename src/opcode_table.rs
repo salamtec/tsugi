@@ -135,16 +135,17 @@ pub fn collect_sources_with_exts(dir: &Path, exts: &[&str], out: &mut Vec<(PathB
 }
 
 /// Splits optional `--ext rs,py,ts,go` from positional arguments, defaulting to `["rs"]`.
-pub fn split_ext_flag(args: &[String]) -> Result<(Vec<String>, Vec<String>), String> {
+pub fn split_ext_flag<T: AsRef<str>>(args: &[T]) -> Result<(Vec<String>, Vec<String>), String> {
     let mut exts = vec!["rs".to_string()];
     let mut rest = Vec::with_capacity(args.len());
     let mut i = 0usize;
     while i < args.len() {
-        if args[i] == "--ext" {
+        if args[i].as_ref() == "--ext" {
             let val = args
                 .get(i + 1)
                 .ok_or_else(|| "Missing value for --ext (example: rs,py,ts,go)".to_string())?;
             exts = val
+                .as_ref()
                 .split(',')
                 .map(str::trim)
                 .filter(|s| !s.is_empty())
@@ -152,7 +153,7 @@ pub fn split_ext_flag(args: &[String]) -> Result<(Vec<String>, Vec<String>), Str
                 .collect();
             i += 2;
         } else {
-            rest.push(args[i].clone());
+            rest.push(args[i].as_ref().to_string());
             i += 1;
         }
     }
@@ -161,19 +162,21 @@ pub fn split_ext_flag(args: &[String]) -> Result<(Vec<String>, Vec<String>), Str
 
 /// Executes `check-deps` against `.tsugi-deps` or a single inline rule with `--ext` support.
 /// Splits optional `--rules <file>` from positional arguments.
-pub fn split_rules_flag(args: &[String]) -> Result<(Option<PathBuf>, Vec<String>), String> {
+pub fn split_rules_flag<T: AsRef<str>>(
+    args: &[T],
+) -> Result<(Option<PathBuf>, Vec<String>), String> {
     let mut rules_path = None;
     let mut rest = Vec::with_capacity(args.len());
     let mut i = 0usize;
     while i < args.len() {
-        if args[i] == "--rules" {
+        if args[i].as_ref() == "--rules" {
             let val = args
                 .get(i + 1)
                 .ok_or_else(|| "Missing path for --rules <file>".to_string())?;
-            rules_path = Some(PathBuf::from(val));
+            rules_path = Some(PathBuf::from(val.as_ref()));
             i += 2;
         } else {
-            rest.push(args[i].clone());
+            rest.push(args[i].as_ref().to_string());
             i += 1;
         }
     }
@@ -181,7 +184,7 @@ pub fn split_rules_flag(args: &[String]) -> Result<(Option<PathBuf>, Vec<String>
 }
 
 /// Executes `check-deps` against `.tsugi-deps`, `--rules <file>`, or a single inline rule.
-pub fn run_check_deps_flexible(args: &[String]) -> Result<String, String> {
+pub fn run_check_deps_flexible<T: AsRef<str>>(args: &[T]) -> Result<String, String> {
     let (exts, after_ext) = split_ext_flag(args)?;
     let (rules_override, rest) = split_rules_flag(&after_ext)?;
     let root = match rest.len() {
