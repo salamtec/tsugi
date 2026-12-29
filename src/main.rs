@@ -1,13 +1,5 @@
-#[path = "cli/cli_aux.rs"]
-mod cli_aux;
-#[path = "cli/cli_output.rs"]
-mod cli_output;
-#[path = "cli/cli_ro.rs"]
-mod cli_ro;
-#[path = "batch/dsl.rs"]
-mod dsl;
-#[path = "cli/mcp.rs"]
-mod mcp;
+use tsugi::batch::dsl;
+use tsugi::cli::{cli_output, cli_ro, mcp};
 
 use dsl::{parse_stream, BatchStep};
 use mcp::run_mcp_stdio;
@@ -56,10 +48,7 @@ impl StepExecutor for CoreExec {
     fn finalize(&self, _steps: &[Self::Step], _buffers: &mut BTreeMap<PathBuf, String>) {}
 }
 
-fn run_batch_mode(
-    mode: crate::cli_output::BatchMode,
-    args: &tsugi::BatchArgs,
-) -> Result<String, String> {
+fn run_batch_mode(mode: cli_output::BatchMode, args: &tsugi::BatchArgs) -> Result<String, String> {
     let workdir = args.workdir.clone().unwrap_or_else(|| PathBuf::from("."));
     let payload = match args.source.as_deref() {
         None | Some("-") => {
@@ -163,8 +152,12 @@ fn main() {
             Ok(String::new())
         }
         Commands::Mcp => run_mcp_stdio(),
-        Commands::Pb1(args) => run_batch_with_diff(crate::cli_output::BatchMode::Pb1, &args),
-        Commands::Pb2(args) => run_batch_with_diff(crate::cli_output::BatchMode::Pb2, &args),
+        Commands::Pb1(args) => {
+            run_batch_with_diff(cli_output::BatchMode::Pb1, &args, run_batch_mode)
+        }
+        Commands::Pb2(args) => {
+            run_batch_with_diff(cli_output::BatchMode::Pb2, &args, run_batch_mode)
+        }
         Commands::Version => Ok(env!("CARGO_PKG_VERSION").to_string()),
     };
     match res {

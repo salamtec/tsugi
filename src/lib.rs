@@ -4,37 +4,20 @@
 //! All file paths are resolved relative to the configured workdir, and edits
 //! commit atomically with rollback on failure.
 
-#[path = "cli/batch_args.rs"]
-pub mod batch_args;
-#[path = "cli/query_args.rs"]
-pub mod query_args;
+pub mod analysis;
+pub mod batch;
+pub mod cli;
+
+pub use analysis::{
+    arch_checks, complexity, features, grep, inspect, lang, opcode_table, repo_map, span, syntax,
+};
+pub use batch::{batch_exec, batch_ops, engine, history, policy};
+pub use cli::{batch_args, query_args};
+
 pub use batch_args::{
     ApiDiffArgs, BatchArgs, CountLinesArg, GrepArgs, MapArgs, ReplaceArgs, SpecArgs,
 };
 pub use query_args::{CallsArgs, CheckDepsArgs, InspectArgs, PruneArgs, UndoArgs};
-
-#[path = "batch/batch_exec.rs"]
-pub mod batch_exec;
-#[path = "batch/batch_ops.rs"]
-pub mod batch_ops;
-#[path = "analysis/complexity.rs"]
-pub mod complexity;
-#[path = "batch/engine.rs"]
-pub mod engine;
-#[path = "analysis/grep.rs"]
-pub mod grep;
-#[path = "batch/history.rs"]
-pub mod history;
-#[path = "analysis/inspect.rs"]
-pub mod inspect;
-#[path = "analysis/lang.rs"]
-pub mod lang;
-#[path = "analysis/repo_map.rs"]
-pub mod repo_map;
-#[path = "analysis/span.rs"]
-pub mod span;
-#[path = "analysis/syntax.rs"]
-pub mod syntax;
 
 /// Single text- or file-level mutation staged inside a [`PatchEngine`].
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -71,11 +54,3 @@ pub use history::{
 pub use inspect::{format_inspect_records, inspect_specs, run_inspect_cli, InspectRecord};
 pub use repo_map::{build_file_map, format_repo_map, run_map_cli, MapEntry};
 pub use span::{resolve_symbol_span, SymbolSpan};
-#[path = "analysis/arch_checks.rs"]
-pub mod arch_checks;
-#[path = "analysis/features.rs"]
-pub mod features;
-#[path = "analysis/opcode_table.rs"]
-pub mod opcode_table;
-#[path = "batch/policy.rs"]
-pub mod policy;

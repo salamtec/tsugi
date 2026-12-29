@@ -1,4 +1,4 @@
-use tsugi::PatchOp;
+use crate::PatchOp;
 
 pub enum BatchStep {
     Op(PatchOp),
@@ -65,8 +65,8 @@ fn parse_pb1_op(lines: &[&str], idx: usize, path: String) -> Result<(BatchStep, 
 
 fn parse_pb2_op(lines: &[&str], idx: usize, path: String) -> Result<(BatchStep, usize), String> {
     let line = lines[idx];
-    if let Some(spec) = tsugi::opcode_table::lookup_core_opcode(line) {
-        if spec.action == tsugi::opcode_table::CoreOpcodeAction::EnsureImport {
+    if let Some(spec) = crate::opcode_table::lookup_core_opcode(line) {
+        if spec.action == crate::opcode_table::CoreOpcodeAction::EnsureImport {
             let imp = &line[spec.prefix.len()..];
             let op = PatchOp::EnsureImport {
                 path,
@@ -75,8 +75,8 @@ fn parse_pb2_op(lines: &[&str], idx: usize, path: String) -> Result<(BatchStep, 
             return Ok((BatchStep::Op(op), idx + 1));
         }
     }
-    if let Some(spec) = tsugi::opcode_table::lookup_core_opcode(line).filter(|s| {
-        s.action == tsugi::opcode_table::CoreOpcodeAction::WriteFile && line == s.prefix
+    if let Some(spec) = crate::opcode_table::lookup_core_opcode(line).filter(|s| {
+        s.action == crate::opcode_table::CoreOpcodeAction::WriteFile && line == s.prefix
     }) {
         let marker = spec.terminator.unwrap_or(">>>");
         let end = find_marker(lines, idx + 1, marker)
@@ -87,8 +87,8 @@ fn parse_pb2_op(lines: &[&str], idx: usize, path: String) -> Result<(BatchStep, 
         };
         return Ok((BatchStep::Op(op), end + 1));
     }
-    if tsugi::opcode_table::lookup_core_opcode(line).is_some_and(|s| {
-        s.action == tsugi::opcode_table::CoreOpcodeAction::ReplaceBlock && line == s.prefix
+    if crate::opcode_table::lookup_core_opcode(line).is_some_and(|s| {
+        s.action == crate::opcode_table::CoreOpcodeAction::ReplaceBlock && line == s.prefix
     }) {
         let mid = find_marker(lines, idx + 1, "===")
             .ok_or_else(|| format!("pb2 line {}: missing === in R << block", idx + 1))?;

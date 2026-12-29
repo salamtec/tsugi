@@ -1,7 +1,7 @@
+use crate::{format_grep_matches, grep_path};
 use std::path::Path;
-use tsugi::{format_grep_matches, grep_path};
 
-pub fn run_grep(args: &tsugi::GrepArgs) -> Result<String, String> {
+pub fn run_grep(args: &crate::GrepArgs) -> Result<String, String> {
     let ext = args.ext.clone();
     let ignore_case = args.ignore_case;
     let as_json = args.json;

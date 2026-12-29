@@ -11,25 +11,25 @@ fn read_optional_file(path: &Path) -> Result<String, String> {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum BatchMode {
+pub enum BatchMode {
     Pb1,
     Pb2,
 }
 
 impl BatchMode {
-    pub(crate) const fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::Pb1 => "pb1",
             Self::Pb2 => "pb2",
         }
     }
 
-    pub(crate) const fn allow_extended_ops(self) -> bool {
+    pub const fn allow_extended_ops(self) -> bool {
         matches!(self, Self::Pb2)
     }
 }
 
-pub(crate) fn extract_batch_target_paths(args: &tsugi::BatchArgs) -> Result<Vec<PathBuf>, String> {
+pub fn extract_batch_target_paths(args: &crate::BatchArgs) -> Result<Vec<PathBuf>, String> {
     let mut paths = Vec::new();
     let Some(src) = args.source.as_deref() else {
         return Ok(paths);
@@ -50,10 +50,10 @@ pub(crate) fn extract_batch_target_paths(args: &tsugi::BatchArgs) -> Result<Vec<
     Ok(paths)
 }
 
-pub(crate) fn run_batch_diff_preview(
+pub fn run_batch_diff_preview(
     mode: BatchMode,
-    args: &tsugi::BatchArgs,
-    run_fn: fn(BatchMode, &tsugi::BatchArgs) -> Result<String, String>,
+    args: &crate::BatchArgs,
+    run_fn: fn(BatchMode, &crate::BatchArgs) -> Result<String, String>,
 ) -> Result<String, String> {
     let targets = extract_batch_target_paths(args)?;
     let mut before = Vec::with_capacity(targets.len());
@@ -65,7 +65,7 @@ pub(crate) fn run_batch_diff_preview(
         let mut dry_args = args.clone();
         dry_args.dry_run = true;
         let msg = run_fn(mode, &dry_args)?;
-        return Ok(tsugi::features::preview_unified_diff(
+        return Ok(crate::features::preview_unified_diff(
             Path::new(mode.as_str()),
             "",
             &msg,
@@ -78,7 +78,7 @@ pub(crate) fn run_batch_diff_preview(
         if old_text != new_text {
             fs::write(&p, &old_text)
                 .map_err(|err| format!("Failed to restore {}: {err}", p.display()))?;
-            diffs.push(tsugi::features::preview_unified_diff(
+            diffs.push(crate::features::preview_unified_diff(
                 &p, &old_text, &new_text,
             ));
         }
@@ -90,14 +90,14 @@ pub(crate) fn run_batch_diff_preview(
     }
 }
 
-pub(crate) fn format_api_diff_output(args: &tsugi::ApiDiffArgs) -> Result<String, String> {
+pub fn format_api_diff_output(args: &crate::ApiDiffArgs) -> Result<String, String> {
     let before_path = args.before_file.to_string_lossy().into_owned();
     let after_path = args.after_file.to_string_lossy().into_owned();
     let before = std::fs::read_to_string(&args.before_file)
         .map_err(|err| format!("Failed to read {before_path}: {err}"))?;
     let after = std::fs::read_to_string(&args.after_file)
         .map_err(|err| format!("Failed to read {after_path}: {err}"))?;
-    let (removed, added) = tsugi::features::diff_public_api(&before, &after);
+    let (removed, added) = crate::features::diff_public_api(&before, &after);
     let mut rows = Vec::new();
     for item in removed {
         rows.push((before_path.clone(), 0, format!("- {item}")));
@@ -106,13 +106,13 @@ pub(crate) fn format_api_diff_output(args: &tsugi::ApiDiffArgs) -> Result<String
         rows.push((after_path.clone(), 0, format!("+ {item}")));
     }
     if args.json {
-        return Ok(tsugi::features::format_json_records("api-diff", &rows));
+        return Ok(crate::features::format_json_records("api-diff", &rows));
     }
     let lines: Vec<String> = rows.into_iter().map(|(_, _, msg)| msg).collect();
     Ok(lines.join("\n"))
 }
 
-pub(crate) fn format_prune_output(args: &tsugi::PruneArgs) -> Result<String, String> {
+pub fn format_prune_output(args: &crate::PruneArgs) -> Result<String, String> {
     let ext_list: Vec<&str> = match &args.ext {
         Some(raw) if !raw.trim().is_empty() => raw
             .split(',')
@@ -123,7 +123,7 @@ pub(crate) fn format_prune_output(args: &tsugi::PruneArgs) -> Result<String, Str
     };
     let dir_str = args.dir.to_string_lossy().into_owned();
     let mut files = Vec::new();
-    tsugi::repo_map::iter_target_files(&args.dir, None, &mut files);
+    crate::repo_map::iter_target_files(&args.dir, None, &mut files);
     let mut loaded = Vec::new();
     for path in files {
         let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
@@ -133,14 +133,14 @@ pub(crate) fn format_prune_output(args: &tsugi::PruneArgs) -> Result<String, Str
             }
         }
     }
-    let safe = tsugi::arch_checks::can_safely_prune(&loaded, &args.symbol);
+    let safe = crate::arch_checks::can_safely_prune(&loaded, &args.symbol);
     let msg = if safe {
         format!("safe: {}", args.symbol)
     } else {
         format!("referenced: {}", args.symbol)
     };
     let out = if args.json {
-        tsugi::features::format_json_records("prune", &[(dir_str, 0, msg)])
+        crate::features::format_json_records("prune", &[(dir_str, 0, msg)])
     } else {
         msg
     };
