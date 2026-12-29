@@ -65,3 +65,51 @@ fn go_c_cpp_map_and_rust_ast_validation() {
         }
     }
 }
+
+#[test]
+fn execute_steps_rejects_dir_target_without_deleting_it() {
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let dir = std::env::temp_dir().join(format!("tsugi_dir_guard_{nanos}"));
+    let sub = dir.join("occupied");
+    fs::create_dir_all(&sub).unwrap();
+
+    let bin = env!("CARGO_BIN_EXE_tsugi");
+    let dsl = "@ occupied\nW <<\nhello\n>>>\n";
+    let mut child = Command::new(bin)
+        .current_dir(&dir)
+        .args(["pb2", "-"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .as_mut()
+        .unwrap()
+        .write_all(dsl.as_bytes())
+        .unwrap();
+    let out = child.wait_with_output().unwrap();
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        !out.status.success(),
+        "expected failure for directory target"
+    );
+    assert!(
+        stderr.contains("Failed to read"),
+        "unexpected stderr: {stderr}"
+    );
+    assert!(
+        sub.is_dir(),
+        "directory target must not be deleted on rollback"
+    );
+
+    if let Err(err) = fs::remove_dir_all(&dir) {
+        if err.kind() != std::io::ErrorKind::NotFound {
+            panic!("cleanup error: {err}");
+        }
+    }
+}
