@@ -115,67 +115,56 @@ struct Cli {
 #[derive(Subcommand)]
 enum Commands {
     /// Compare pub declarations between two files
+    #[command(next_help_heading = "Diagnostics & Inspection")]
     ApiDiff {
-        #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
-        args: Vec<String>,
+        #[command(flatten)]
+        spec: tsugi::SpecArgs,
     },
     /// Check forbidden module import edges
     CheckDeps {
-        #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
-        args: Vec<String>,
+        #[command(flatten)]
+        spec: tsugi::SpecArgs,
     },
     /// Check whether a symbol has zero non-test references
     Prune {
-        #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
-        args: Vec<String>,
+        #[command(flatten)]
+        spec: tsugi::SpecArgs,
     },
     /// Print intra-file caller -> callee edges
     Calls {
-        #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
-        args: Vec<String>,
+        #[command(flatten)]
+        spec: tsugi::SpecArgs,
     },
     /// Search AST/text patterns across files
-    Grep {
-        #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
-        args: Vec<String>,
-    },
+    Grep(tsugi::GrepArgs),
     /// Roll back the latest recorded edit snapshot
+    #[command(next_help_heading = "Batch Patching")]
     Undo {
-        #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
-        args: Vec<String>,
+        #[command(flatten)]
+        spec: tsugi::SpecArgs,
     },
     /// Inspect symbols and structure in a file
     Inspect {
-        #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
-        args: Vec<String>,
+        #[command(flatten)]
+        spec: tsugi::SpecArgs,
     },
     /// Replace code structurally across files
-    Replace {
-        #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
-        args: Vec<String>,
-    },
+    #[command(next_help_heading = "Editing")]
+    Replace(tsugi::ReplaceArgs),
     /// Print a structural map of files or directories
-    Map {
-        #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
-        args: Vec<String>,
-    },
+    Map(tsugi::MapArgs),
     /// Generate shell completion scripts
+    #[command(next_help_heading = "Utility")]
     Completions {
-        #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
-        args: Vec<String>,
+        #[command(flatten)]
+        spec: tsugi::SpecArgs,
     },
     /// Run the MCP stdio server
     Mcp,
     /// Execute a PB1 batch patch stream
-    Pb1 {
-        #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
-        args: Vec<String>,
-    },
+    Pb1(tsugi::BatchArgs),
     /// Execute a PB2 batch patch stream
-    Pb2 {
-        #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
-        args: Vec<String>,
-    },
+    Pb2(tsugi::BatchArgs),
     /// Print version information
     Version,
 }
@@ -188,16 +177,16 @@ use cli_ro::{
 fn main() {
     let cli = Cli::parse();
     let res = match cli.command {
-        Commands::ApiDiff { args } => run_api_diff_cli(&args),
-        Commands::CheckDeps { args } => run_check_deps_cli(&args),
-        Commands::Prune { args } => run_prune_cli(&args),
-        Commands::Calls { args } => run_calls_cli(&args),
-        Commands::Grep { args } => run_grep_with_ast(&args),
-        Commands::Undo { args } => run_undo_with_diff(&args),
-        Commands::Inspect { args } => run_inspect_with_deps(&args),
-        Commands::Replace { args } => run_replace_cli(&args),
-        Commands::Map { args } => run_map_with_ignore(&args),
-        Commands::Completions { args } => match args.first().map(String::as_str) {
+        Commands::ApiDiff { spec } => run_api_diff_cli(&spec.items),
+        Commands::CheckDeps { spec } => run_check_deps_cli(&spec.items),
+        Commands::Prune { spec } => run_prune_cli(&spec.items),
+        Commands::Calls { spec } => run_calls_cli(&spec.items),
+        Commands::Grep(args) => run_grep_with_ast(&args.to_cli_args()),
+        Commands::Undo { spec } => run_undo_with_diff(&spec.items),
+        Commands::Inspect { spec } => run_inspect_with_deps(&spec.items),
+        Commands::Replace(args) => run_replace_cli(&args.to_cli_args()),
+        Commands::Map(args) => run_map_with_ignore(&args.to_cli_args()),
+        Commands::Completions { spec } => match spec.items.first().map(String::as_str) {
             Some("bash") => {
                 generate(Shell::Bash, &mut Cli::command(), "tsugi", &mut io::stdout());
                 Ok(String::new())
@@ -219,11 +208,15 @@ fn main() {
                 );
                 Ok(String::new())
             }
-            _ => run_completions(&args),
+            _ => run_completions(&spec.items),
         },
         Commands::Mcp => run_mcp_stdio(),
-        Commands::Pb1 { args } => run_batch_with_diff("pb1", &args),
-        Commands::Pb2 { args } => run_batch_with_diff("pb2", &args),
+        Commands::Pb1(args) => args
+            .try_to_cli_args()
+            .and_then(|v| run_batch_with_diff("pb1", &v)),
+        Commands::Pb2(args) => args
+            .try_to_cli_args()
+            .and_then(|v| run_batch_with_diff("pb2", &v)),
         Commands::Version => Ok(env!("CARGO_PKG_VERSION").to_string()),
     };
     match res {

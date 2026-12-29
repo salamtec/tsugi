@@ -7,7 +7,7 @@ use tsugi::{BufferedEngine, PatchEngine, PatchOp};
 
 #[test]
 fn maps_rust_python_and_typescript_symbols() {
-    let dir = std::env::temp_dir().join(format!("patcher_map_test_{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tsugi_map_test_{}", std::process::id()));
     if let Err(err) = fs::remove_dir_all(&dir) {
         if err.kind() != std::io::ErrorKind::NotFound {
             panic!("cleanup error: {err}");

@@ -120,12 +120,12 @@ fn parse_with_lang(
 }
 
 fn check_complexity(path: &Path, root: Node<'_>, lang: LangKind) -> Result<(), String> {
-    let limit = match std::env::var("PATCHER_MAX_COMPLEXITY") {
+    let limit = match std::env::var("TSUGI_MAX_COMPLEXITY") {
         Ok(raw) => raw
             .parse::<usize>()
-            .map_err(|err| format!("Invalid PATCHER_MAX_COMPLEXITY value '{raw}': {err}"))?,
+            .map_err(|err| format!("Invalid TSUGI_MAX_COMPLEXITY value '{raw}': {err}"))?,
         Err(std::env::VarError::NotPresent) => 15,
-        Err(err) => return Err(format!("Invalid PATCHER_MAX_COMPLEXITY env var: {err}")),
+        Err(err) => return Err(format!("Invalid TSUGI_MAX_COMPLEXITY env var: {err}")),
     };
     let score =
         max_function_complexity(root, lang).unwrap_or_else(|| ast_branch_score(root, 0, lang));

@@ -10,17 +10,15 @@ pub fn legacy_history_dir() -> PathBuf {
         .unwrap_or_else(|_| ".".to_string());
     PathBuf::from(home)
         .join(".cache")
-        .join("patcher")
+        .join("tsugi")
         .join("history")
 }
 
 /// Returns the default snapshot directory under the user's cache directory.
 pub fn default_history_dir() -> PathBuf {
-    for key in ["TSUGI_HISTORY_DIR", "PATCHER_HISTORY_DIR"] {
-        if let Ok(custom) = std::env::var(key) {
-            if !custom.trim().is_empty() {
-                return PathBuf::from(custom);
-            }
+    if let Ok(custom) = std::env::var("TSUGI_HISTORY_DIR") {
+        if !custom.trim().is_empty() {
+            return PathBuf::from(custom);
         }
     }
     let home = std::env::var("HOME")
@@ -100,7 +98,7 @@ fn latest_snapshot(history_dir: &Path) -> Result<PathBuf, String> {
     let rd = match fs::read_dir(history_dir) {
         Ok(rd) => rd,
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
-            return Err("No patcher history snapshots found".to_string());
+            return Err("No tsugi history snapshots found".to_string());
         }
         Err(err) => {
             return Err(format!(
@@ -125,7 +123,7 @@ fn latest_snapshot(history_dir: &Path) -> Result<PathBuf, String> {
     snaps.sort();
     snaps
         .pop()
-        .ok_or_else(|| "No patcher history snapshots found".to_string())
+        .ok_or_else(|| "No tsugi history snapshots found".to_string())
 }
 
 fn restore_entry(line: &str) -> Result<bool, String> {

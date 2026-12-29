@@ -267,8 +267,7 @@ pub fn run_inspect_cli(rest: &[String]) -> Result<String, String> {
     }
     let Some(first) = pos.first() else {
         return Err(
-            "usage: patcher inspect <file:item|file> [items...] [--impl <Type>] [--json]"
-                .to_string(),
+            "usage: tsugi inspect <file:item|file> [items...] [--impl <Type>] [--json]".to_string(),
         );
     };
     let specs: Vec<String> = if first.contains(':') && !PathBuf::from(first).exists() {

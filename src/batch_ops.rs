@@ -45,7 +45,7 @@ pub fn run_replace_cli(rest: &[String]) -> Result<String, String> {
     }
     if pos.len() < 3 {
         return Err(
-            "usage: patcher replace <file> <old> <new> [--allow-multiple] [--dry-run]".to_string(),
+            "usage: tsugi replace <file> <old> <new> [--allow-multiple] [--dry-run]".to_string(),
         );
     }
     let (workdir, rel) = split_parent_and_rel(&pos[0]);

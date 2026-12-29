@@ -105,7 +105,7 @@ impl PatchEngine for BufferedEngine {
         self.staged
             .iter()
             .try_for_each(|(p, c)| Self::validate_file(p, c))?;
-        let _ = save_snapshot(&default_history_dir(), &self.staged)?;
+        save_snapshot(&default_history_dir(), &self.staged)?;
         self.staged.iter().try_for_each(|(p, c)| {
             p.parent()
                 .map_or(Ok(()), fs::create_dir_all)
