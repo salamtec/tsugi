@@ -114,8 +114,6 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Commands {
-    /// Search AST/text patterns across files
-    /// Print intra-file caller -> callee edges
     /// Compare pub declarations between two files
     ApiDiff {
         #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
@@ -131,10 +129,12 @@ enum Commands {
         #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
         args: Vec<String>,
     },
+    /// Print intra-file caller -> callee edges
     Calls {
         #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
         args: Vec<String>,
     },
+    /// Search AST/text patterns across files
     Grep {
         #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
         args: Vec<String>,
