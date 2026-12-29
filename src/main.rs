@@ -167,7 +167,10 @@ fn main() {
         Commands::Calls(args) => run_calls_cli(&args),
         Commands::Grep(args) => run_grep_with_ast(&args),
         Commands::Undo { spec } => run_undo_with_diff(&spec.items),
-        Commands::Inspect { spec } => run_inspect_with_deps(&spec.items),
+        Commands::Inspect { spec } => run_inspect_with_deps(&tsugi::InspectArgs {
+            items: spec.items.clone(),
+            ..Default::default()
+        }),
         Commands::Replace(args) => run_replace(&args),
         Commands::Map(args) => run_map_with_ignore(&args.to_cli_args()),
         Commands::Completions { shell } => {

@@ -243,28 +243,10 @@ pub fn format_inspect_records(records: &[InspectRecord], as_json: bool) -> Strin
         .join("\n\n")
 }
 
-pub fn run_inspect_cli(rest: &[String]) -> Result<String, String> {
-    let mut impl_for: Option<String> = None;
-    let mut as_json = false;
-    let mut pos = Vec::new();
-    let mut i = 0usize;
-    while i < rest.len() {
-        match rest[i].as_str() {
-            "--impl" if i + 1 < rest.len() => {
-                impl_for = Some(rest[i + 1].clone());
-                i += 2;
-            }
-            "--json" => {
-                as_json = true;
-                i += 1;
-            }
-            "--kind" if i + 1 < rest.len() => i += 2,
-            other => {
-                pos.push(other.to_string());
-                i += 1;
-            }
-        }
-    }
+pub fn run_inspect_cli(args: &crate::InspectArgs) -> Result<String, String> {
+    let impl_for = args.impl_for.clone();
+    let as_json = args.json;
+    let pos: Vec<String> = args.items.clone();
     let Some(first) = pos.first() else {
         return Err(
             "usage: tsugi inspect <file:item|file> [items...] [--impl <Type>] [--json]".to_string(),

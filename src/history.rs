@@ -178,17 +178,8 @@ pub fn restore_latest_snapshot(history_dir: &Path) -> Result<usize, String> {
     Ok(restored)
 }
 
-pub fn run_undo_cli(rest: &[String]) -> Result<String, String> {
-    let mut history_dir = default_history_dir();
-    let mut i = 0usize;
-    while i < rest.len() {
-        if rest[i] == "--history-dir" && i + 1 < rest.len() {
-            history_dir = PathBuf::from(&rest[i + 1]);
-            i += 2;
-        } else {
-            i += 1;
-        }
-    }
-    let count = restore_latest_snapshot(&history_dir)?;
-    Ok(format!("undo restored {count} file(s)"))
+pub fn run_undo_cli(_args: &crate::UndoArgs) -> Result<String, String> {
+    let dir = default_history_dir();
+    let restored = restore_latest_snapshot(&dir)?;
+    Ok(format!("undo restored {restored} file(s)"))
 }

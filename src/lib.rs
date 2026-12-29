@@ -9,7 +9,7 @@ pub mod query_args;
 pub use batch_args::{
     ApiDiffArgs, BatchArgs, CountLinesArg, GrepArgs, MapArgs, ReplaceArgs, SpecArgs,
 };
-pub use query_args::{CallsArgs, CheckDepsArgs, PruneArgs};
+pub use query_args::{CallsArgs, CheckDepsArgs, InspectArgs, PruneArgs, UndoArgs};
 
 pub mod batch_exec;
 pub mod batch_ops;

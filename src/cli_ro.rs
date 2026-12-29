@@ -2,7 +2,7 @@ use crate::cli_aux::run_grep;
 use crate::run_batch_mode;
 use std::fs;
 use std::path::{Path, PathBuf};
-use tsugi::{run_inspect_cli, run_map_cli, run_undo_cli};
+use tsugi::{run_inspect_cli, run_map_cli, run_undo_cli, InspectArgs, UndoArgs};
 
 pub(crate) fn collect_rs_sources(dir: &Path, out: &mut Vec<(PathBuf, String)>) {
     tsugi::opcode_table::collect_sources_with_exts(dir, &["rs"], out);
@@ -46,14 +46,13 @@ pub(crate) fn run_grep_with_ast(args: &tsugi::GrepArgs) -> Result<String, String
     Ok(out.join("\n"))
 }
 
-pub(crate) fn run_inspect_with_deps(args: &[String]) -> Result<String, String> {
-    let wants_deps = args.iter().any(|a| a == "--deps");
-    let clean: Vec<String> = args.iter().filter(|a| *a != "--deps").cloned().collect();
-    let base = run_inspect_cli(&clean)?;
+pub(crate) fn run_inspect_with_deps(args: &InspectArgs) -> Result<String, String> {
+    let wants_deps = args.deps;
+    let base = run_inspect_cli(args)?;
     if !wants_deps {
         return Ok(base);
     }
-    let Some(spec) = clean.first() else {
+    let Some(spec) = args.items.first() else {
         return Ok(base);
     };
     let file_part = spec.split(':').next().unwrap_or(spec.as_str());
@@ -87,7 +86,7 @@ pub(crate) fn run_map_with_ignore(args: &[String]) -> Result<String, String> {
 
 pub(crate) fn run_undo_with_diff(args: &[String]) -> Result<String, String> {
     if !args.iter().any(|a| a == "--diff") {
-        return run_undo_cli(args);
+        return run_undo_cli(&UndoArgs::default());
     }
     let clean: Vec<String> = args.iter().filter(|a| *a != "--diff").cloned().collect();
     if clean.len() == 2 {
@@ -101,7 +100,7 @@ pub(crate) fn run_undo_with_diff(args: &[String]) -> Result<String, String> {
             &cur,
         ));
     }
-    run_undo_cli(&clean)
+    run_undo_cli(&UndoArgs::default())
 }
 
 pub(crate) struct BatchCliFlags {
