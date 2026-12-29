@@ -5,7 +5,7 @@ Deterministic, AST-aware multi-language code inspector and atomic batch patching
 ## Features
 
 - **Zero-line-count & line-counted batch DSLs (`pb2`, `pb1`):** Atomic multi-file edits (`R <<`, `R* <<`, `W <<`) with full transactional rollback on failure.
-- **AST-aware inspection (`inspect`, `map`, `grep`):** Powered by `tree-sitter` for Rust, Python, TypeScript, and JavaScript (`Type::method` lookup, low-token signature skeletons, enclosing AST context).
+- **AST-aware inspection (`inspect`, `map`, `grep`):** Powered by `tree-sitter` for Rust, Python, TypeScript, JavaScript, Go, C, and C++ (`Type::method` lookup, low-token signature skeletons, enclosing AST context).
 - **Atomic snapshots (`undo`):** Automatic pre-commit snapshots stored in `~/.cache/tsugi/history` for instant rollback.
 - **Shell completions (`completions`):** Built-in shell completions for `bash`, `zsh`, `fish`, and `powershell`.
 

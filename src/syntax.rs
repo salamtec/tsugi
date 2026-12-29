@@ -180,7 +180,7 @@ pub fn validate_path_ast(path: &Path, content: &str) -> Result<(), String> {
     match path.extension().and_then(|e| e.to_str()) {
         Some("rs") => validate_rust_ast(path, content),
         Some("py") => validate_python_ast(path, content),
-        Some("js" | "jsx") => validate_js_ast(path, content),
+        Some("js" | "jsx" | "mjs" | "cjs") => validate_js_ast(path, content),
         Some("ts") => validate_ts_ast(path, content),
         Some("tsx") => validate_tsx_ast(path, content),
         _ => Ok(()),
