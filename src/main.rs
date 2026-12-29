@@ -1,7 +1,12 @@
+#[path = "cli/cli_aux.rs"]
 mod cli_aux;
+#[path = "cli/cli_output.rs"]
 mod cli_output;
+#[path = "cli/cli_ro.rs"]
 mod cli_ro;
+#[path = "batch/dsl.rs"]
 mod dsl;
+#[path = "cli/mcp.rs"]
 mod mcp;
 
 use dsl::{parse_stream, BatchStep};

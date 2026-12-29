@@ -1,6 +1,7 @@
 use std::iter::successors;
 use tree_sitter::{Language, Node, Parser};
 
+#[path = "span/trivia.rs"]
 mod trivia;
 pub use trivia::SymbolSpan;
 use trivia::*;
