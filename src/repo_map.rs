@@ -1,16 +1,19 @@
 pub(crate) fn read_sorted_dir_paths(dir: &Path, label: &str) -> Vec<PathBuf> {
-    let rd = match fs::read_dir(dir) {
-        Ok(rd) => rd,
-        Err(err) => {
-            eprintln!("{label} read_dir error for {}: {err}", dir.display());
-            return Vec::new();
-        }
-    };
     let mut entries = Vec::new();
-    for entry in rd {
+    for entry in ignore::WalkBuilder::new(dir)
+        .max_depth(Some(1))
+        .hidden(false)
+        .git_ignore(false)
+        .git_global(false)
+        .git_exclude(false)
+        .ignore(false)
+        .parents(false)
+        .build()
+    {
         match entry {
-            Ok(item) => entries.push(item.path()),
-            Err(err) => eprintln!("{label} read_dir entry error in {}: {err}", dir.display()),
+            Ok(item) if item.depth() == 1 => entries.push(item.into_path()),
+            Ok(_) => {}
+            Err(err) => eprintln!("{label} read_dir error for {}: {err}", dir.display()),
         }
     }
     entries.sort();
