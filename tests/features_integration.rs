@@ -22,3 +22,26 @@ fn target_helper(p: u16) -> u16 { p + 1 }
     let diff = preview_unified_diff(std::path::Path::new("a.rs"), "let x = 1;\n", "let x = 2;\n");
     assert!(diff.contains("-let x = 1;\n+let x = 2;\n"));
 }
+
+#[test]
+fn call_graph_anchor_insert_undo_diff_and_json_work() {
+    use tsugi::features::{
+        apply_pb2_insert_anchor, call_edges_in_source, format_json_records, preview_undo_diff,
+    };
+
+    let code = "fn alpha() {\n    beta();\n}\nfn beta() {}\n";
+    let edges = call_edges_in_source(code);
+    assert_eq!(edges, vec![("alpha".to_string(), "beta".to_string())]);
+
+    let before_ins = apply_pb2_insert_anchor(code, "fn beta()", "// note", true).unwrap();
+    assert!(before_ins.contains("// note\nfn beta()"));
+    let after_ins = apply_pb2_insert_anchor(code, "fn beta()", "// tail", false).unwrap();
+    assert!(after_ins.contains("fn beta() {}\n// tail"));
+
+    let undo = preview_undo_diff(std::path::Path::new("x.rs"), "let a = 1;\n", "let a = 2;\n");
+    assert!(undo.contains("-let a = 2;\n+let a = 1;\n"));
+
+    let json = format_json_records("map", &[("src/lib.rs".into(), 3, "pub fn ok()".into())]);
+    assert!(json.contains("\"schema\":\"tsugi.v1\""));
+    assert!(json.contains("\"command\":\"map\""));
+}

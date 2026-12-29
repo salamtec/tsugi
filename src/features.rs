@@ -129,3 +129,100 @@ pub fn preview_unified_diff(path: &Path, before: &str, after: &str) -> String {
     }
     out
 }
+
+/// Extracts `(caller, callee)` pairs from simple function definitions and calls in `src`.
+pub fn call_edges_in_source(src: &str) -> Vec<(String, String)> {
+    let mut edges = Vec::new();
+    let mut current_fn: Option<String> = None;
+    for line in src.lines() {
+        let trimmed = line.trim();
+        if let Some(name) = extract_fn_header(trimmed) {
+            current_fn = Some(name.to_string());
+            continue;
+        }
+        if let Some(ref caller) = current_fn {
+            collect_line_callees(trimmed, caller, &mut edges);
+        }
+    }
+    edges
+}
+
+fn extract_fn_header(trimmed: &str) -> Option<&str> {
+    let pos = trimmed.find("fn ")?;
+    let rest = &trimmed[pos + 3..];
+    let end = rest.find(|c: char| !is_ident_char(c)).unwrap_or(rest.len());
+    (end > 0).then_some(&rest[..end])
+}
+
+fn collect_line_callees(line: &str, caller: &str, out: &mut Vec<(String, String)>) {
+    let clean = strip_line_comment_and_strings(line);
+    let bytes = clean.as_bytes();
+    for (idx, b) in bytes.iter().enumerate() {
+        if *b != b'(' || idx == 0 {
+            continue;
+        }
+        let mut start = idx;
+        while start > 0 && is_ident_char(bytes[start - 1] as char) {
+            start -= 1;
+        }
+        let callee = &clean[start..idx];
+        if !callee.is_empty()
+            && callee != caller
+            && !matches!(
+                callee,
+                "if" | "for" | "while" | "match" | "return" | "Some" | "Ok" | "Err"
+            )
+        {
+            out.push((caller.to_string(), callee.to_string()));
+        }
+    }
+}
+
+/// Inserts `payload` immediately before (`+B`) or after (`+A`) the first line containing `anchor`.
+pub fn apply_pb2_insert_anchor(
+    src: &str,
+    anchor: &str,
+    payload: &str,
+    before: bool,
+) -> Result<String, String> {
+    let lines: Vec<&str> = src.lines().collect();
+    let Some(pos) = lines.iter().position(|l| l.contains(anchor)) else {
+        return Err(format!("pb2 anchor not found: {anchor}"));
+    };
+    let mut out = Vec::with_capacity(lines.len() + 2);
+    let insert_at = if before { pos } else { pos + 1 };
+    out.extend(lines[..insert_at].iter().copied());
+    out.extend(payload.lines());
+    out.extend(lines[insert_at..].iter().copied());
+    Ok(out.join("\n") + "\n")
+}
+
+/// Previews the unified diff that restoring `snapshot_text` over `current_text` would apply.
+pub fn preview_undo_diff(path: &Path, snapshot_text: &str, current_text: &str) -> String {
+    preview_unified_diff(path, current_text, snapshot_text)
+}
+
+/// Encodes core command records into the shared `tsugi.v1` JSON envelope.
+pub fn format_json_records(command: &str, items: &[(String, usize, String)]) -> String {
+    let rows: Vec<String> = items
+        .iter()
+        .map(|(path, line, text)| {
+            format!(
+                "{{\"path\":\"{}\",\"line\":{line},\"text\":\"{}\"}}",
+                escape_json(path),
+                escape_json(text)
+            )
+        })
+        .collect();
+    format!(
+        "{{\"schema\":\"tsugi.v1\",\"command\":\"{}\",\"items\":[{}]}}",
+        escape_json(command),
+        rows.join(",")
+    )
+}
+
+fn escape_json(raw: &str) -> String {
+    raw.replace('\\', "\\\\")
+        .replace('"', "\\\"")
+        .replace('\n', "\\n")
+}
