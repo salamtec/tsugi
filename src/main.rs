@@ -115,10 +115,7 @@ struct Cli {
 enum Commands {
     /// Compare pub declarations between two files
     #[command(next_help_heading = "Diagnostics & Inspection")]
-    ApiDiff {
-        #[command(flatten)]
-        spec: tsugi::SpecArgs,
-    },
+    ApiDiff(tsugi::ApiDiffArgs),
     /// Check forbidden module import edges
     CheckDeps {
         #[command(flatten)]
@@ -166,14 +163,14 @@ enum Commands {
 }
 
 use cli_ro::{
-    run_api_diff_cli, run_batch_with_diff, run_calls_cli, run_check_deps_cli, run_grep_with_ast,
+    run_batch_with_diff, run_calls_cli, run_check_deps_cli, run_grep_with_ast,
     run_inspect_with_deps, run_map_with_ignore, run_prune_cli, run_undo_with_diff,
 };
 
 fn main() {
     let cli = Cli::parse();
     let res = match cli.command {
-        Commands::ApiDiff { spec } => run_api_diff_cli(&spec.items),
+        Commands::ApiDiff(args) => crate::cli_output::format_api_diff_output(&args),
         Commands::CheckDeps { spec } => run_check_deps_cli(&spec.items),
         Commands::Prune { spec } => run_prune_cli(&spec.items),
         Commands::Calls { spec } => run_calls_cli(&spec.items),

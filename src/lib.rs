@@ -5,7 +5,9 @@
 //! commit atomically with rollback on failure.
 
 pub mod batch_args;
-pub use batch_args::{BatchArgs, CountLinesArg, GrepArgs, MapArgs, ReplaceArgs, SpecArgs};
+pub use batch_args::{
+    ApiDiffArgs, BatchArgs, CountLinesArg, GrepArgs, MapArgs, ReplaceArgs, SpecArgs,
+};
 
 pub mod batch_exec;
 pub mod batch_ops;

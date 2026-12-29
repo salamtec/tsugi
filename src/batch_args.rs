@@ -251,6 +251,18 @@ pub struct MapArgs {
     pub json: bool,
 }
 
+/// Arguments for comparing public declarations between two files.
+#[derive(Args, Clone, Debug)]
+pub struct ApiDiffArgs {
+    /// Baseline file path
+    pub before_file: PathBuf,
+    /// Updated file path
+    pub after_file: PathBuf,
+    /// Emit structured JSON output
+    #[arg(long)]
+    pub json: bool,
+}
+
 impl MapArgs {
     /// Converts typed options into canonical tokens for `run_map_cli`.
     pub fn to_cli_args(&self) -> Vec<String> {

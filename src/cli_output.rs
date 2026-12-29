@@ -70,25 +70,22 @@ pub(crate) fn run_batch_diff_preview(
     }
 }
 
-pub(crate) fn format_api_diff_output(args: &[String]) -> Result<String, String> {
-    let as_json = args.iter().any(|a| a == "--json");
-    let rest: Vec<String> = args.iter().filter(|a| *a != "--json").cloned().collect();
-    if rest.len() != 2 {
-        return Err("Usage: tsugi api-diff <before_file> <after_file> [--json]".to_string());
-    }
-    let before =
-        fs::read_to_string(&rest[0]).map_err(|err| format!("Failed to read {}: {err}", rest[0]))?;
-    let after =
-        fs::read_to_string(&rest[1]).map_err(|err| format!("Failed to read {}: {err}", rest[1]))?;
+pub(crate) fn format_api_diff_output(args: &tsugi::ApiDiffArgs) -> Result<String, String> {
+    let before_path = args.before_file.to_string_lossy().into_owned();
+    let after_path = args.after_file.to_string_lossy().into_owned();
+    let before = std::fs::read_to_string(&args.before_file)
+        .map_err(|err| format!("Failed to read {before_path}: {err}"))?;
+    let after = std::fs::read_to_string(&args.after_file)
+        .map_err(|err| format!("Failed to read {after_path}: {err}"))?;
     let (removed, added) = tsugi::features::diff_public_api(&before, &after);
     let mut rows = Vec::new();
     for item in removed {
-        rows.push((rest[0].clone(), 0, format!("- {item}")));
+        rows.push((before_path.clone(), 0, format!("- {item}")));
     }
     for item in added {
-        rows.push((rest[1].clone(), 0, format!("+ {item}")));
+        rows.push((after_path.clone(), 0, format!("+ {item}")));
     }
-    if as_json {
+    if args.json {
         return Ok(tsugi::features::format_json_records("api-diff", &rows));
     }
     let lines: Vec<String> = rows.into_iter().map(|(_, _, msg)| msg).collect();
