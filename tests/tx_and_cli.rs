@@ -62,7 +62,11 @@ fn failed_second_step_leaves_disk_untouched() {
     assert_eq!(fs::read_to_string(&first).unwrap(), orig);
     assert!(!dir.join("second.rs").exists());
 
-    let _ = fs::remove_dir_all(&dir);
+    if let Err(err) = fs::remove_dir_all(&dir) {
+        if err.kind() != std::io::ErrorKind::NotFound {
+            eprintln!("cleanup error: {err}");
+        }
+    }
 }
 
 #[test]
@@ -100,7 +104,11 @@ fn cli_map_inspect_and_grep_smoke_utf8_crlf() {
     assert!(grep_out.status.success());
     assert!(String::from_utf8_lossy(&grep_out.stdout).contains("demo_item"));
 
-    let _ = fs::remove_dir_all(&dir);
+    if let Err(err) = fs::remove_dir_all(&dir) {
+        if err.kind() != std::io::ErrorKind::NotFound {
+            eprintln!("cleanup error: {err}");
+        }
+    }
 }
 
 #[test]
@@ -118,7 +126,11 @@ fn rejects_parent_traversal_outside_workdir() {
     assert!(res.is_err());
     assert!(!outside.exists());
 
-    let _ = fs::remove_dir_all(&parent);
+    if let Err(err) = fs::remove_dir_all(&parent) {
+        if err.kind() != std::io::ErrorKind::NotFound {
+            eprintln!("cleanup error: {err}");
+        }
+    }
 }
 
 #[test]
@@ -176,5 +188,9 @@ fn cli_map_and_inspect_ts_and_js() {
     assert!(js_insp.status.success());
     assert!(String::from_utf8_lossy(&js_insp.stdout).contains("name.trim()"));
 
-    let _ = fs::remove_dir_all(&dir);
+    if let Err(err) = fs::remove_dir_all(&dir) {
+        if err.kind() != std::io::ErrorKind::NotFound {
+            eprintln!("cleanup error: {err}");
+        }
+    }
 }

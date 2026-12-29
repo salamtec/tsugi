@@ -26,7 +26,11 @@ fn rejects_tsugi_pro_edition_header() {
 #[test]
 fn enforces_per_function_complexity_and_line_limits() {
     let dir = std::env::temp_dir().join("tsugi_batch_exec_test_1");
-    let _ = fs::remove_dir_all(&dir);
+    if let Err(err) = fs::remove_dir_all(&dir) {
+        if err.kind() != std::io::ErrorKind::NotFound {
+            eprintln!("cleanup error: {err}");
+        }
+    }
     fs::create_dir_all(&dir).unwrap();
 
     let multi_fn = "fn f1(x: i32) -> i32 { if x > 0 { if x > 1 { if x > 2 { return 3; } } } 0 }\n\
@@ -56,13 +60,21 @@ fn enforces_per_function_complexity_and_line_limits() {
     )
     .unwrap_err();
     assert!(err.contains("cognitive complexity"));
-    let _ = fs::remove_dir_all(&dir);
+    if let Err(err) = fs::remove_dir_all(&dir) {
+        if err.kind() != std::io::ErrorKind::NotFound {
+            eprintln!("cleanup error: {err}");
+        }
+    }
 }
 
 #[test]
 fn rejects_crlf_and_too_many_lines() {
     let dir = std::env::temp_dir().join("tsugi_batch_exec_test_2");
-    let _ = fs::remove_dir_all(&dir);
+    if let Err(err) = fs::remove_dir_all(&dir) {
+        if err.kind() != std::io::ErrorKind::NotFound {
+            eprintln!("cleanup error: {err}");
+        }
+    }
     fs::create_dir_all(&dir).unwrap();
 
     let crlf_err = execute_steps(
@@ -85,5 +97,9 @@ fn rejects_crlf_and_too_many_lines() {
     )
     .unwrap_err();
     assert!(len_err.contains("299 lines"));
-    let _ = fs::remove_dir_all(&dir);
+    if let Err(err) = fs::remove_dir_all(&dir) {
+        if err.kind() != std::io::ErrorKind::NotFound {
+            eprintln!("cleanup error: {err}");
+        }
+    }
 }

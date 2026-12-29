@@ -119,7 +119,8 @@ fn restore_entry(line: &str) -> Result<bool, String> {
     if parts[0] == "F" && parts.len() == 3 {
         let data = hex_decode(parts[2])?;
         if let Some(parent) = target.parent() {
-            let _ = fs::create_dir_all(parent);
+            fs::create_dir_all(parent)
+                .map_err(|e| format!("Failed to create dir {}: {e}", parent.display()))?;
         }
         fs::write(&target, data)
             .map_err(|e| format!("Failed to restore {}: {e}", target.display()))?;
@@ -155,7 +156,8 @@ pub fn restore_latest_snapshot(history_dir: &Path) -> Result<usize, String> {
             restored += 1;
         }
     }
-    let _ = fs::remove_file(&snap);
+    fs::remove_file(&snap)
+        .map_err(|e| format!("Failed to remove snapshot {}: {e}", snap.display()))?;
     Ok(restored)
 }
 

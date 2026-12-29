@@ -117,16 +117,22 @@ fn print_dry_run_diff(
 }
 
 fn restore_backups(backups: &BTreeMap<PathBuf, Option<String>>) {
-    backups.iter().for_each(|(bp, orig)| {
-        orig.as_deref().map_or_else(
-            || {
-                let _ = fs::remove_file(bp);
-            },
-            |prev| {
-                let _ = fs::write(bp, prev);
-            },
-        );
-    });
+    for (bp, orig) in backups {
+        match orig.as_deref() {
+            None => {
+                if let Err(e) = fs::remove_file(bp) {
+                    if e.kind() != std::io::ErrorKind::NotFound {
+                        eprintln!("rollback remove failed for {}: {e}", bp.display());
+                    }
+                }
+            }
+            Some(prev) => {
+                if let Err(e) = fs::write(bp, prev) {
+                    eprintln!("rollback restore failed for {}: {e}", bp.display());
+                }
+            }
+        }
+    }
 }
 
 fn flush_buffers(
@@ -154,11 +160,24 @@ fn flush_buffers(
             .filter(|p| p.extension().and_then(|s| s.to_str()) == Some("rs"))
             .collect();
         if !rs_files.is_empty() {
-            let _ = std::process::Command::new("rustfmt")
+            match std::process::Command::new("rustfmt")
                 .arg("--edition")
                 .arg("2021")
                 .args(&rs_files)
-                .output();
+                .output()
+            {
+                Ok(out) if !out.status.success() => {
+                    eprintln!(
+                        "rustfmt exited with {}: {}",
+                        out.status,
+                        String::from_utf8_lossy(&out.stderr).trim()
+                    );
+                }
+                Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+                    eprintln!("rustfmt failed to launch: {e}");
+                }
+                _ => {}
+            }
         }
     }
     Ok(())
@@ -222,7 +241,11 @@ mod tests {
             .unwrap_err()
             .contains("requires tsugi-pro edition"));
         let tmp = std::env::temp_dir().join(format!("tsugi_exec_{}", std::process::id()));
-        let _ = fs::remove_dir_all(&tmp);
+        if let Err(err) = fs::remove_dir_all(&tmp) {
+            if err.kind() != std::io::ErrorKind::NotFound {
+                eprintln!("cleanup error: {err}");
+            }
+        }
         fs::create_dir_all(&tmp).unwrap();
         let bad =
             "def f(x):\n    if x:\n        if x:\n            if x:\n                return 1\n";
@@ -238,6 +261,10 @@ mod tests {
             15,
         );
         assert!(esc.is_err());
-        let _ = fs::remove_dir_all(&tmp);
+        if let Err(err) = fs::remove_dir_all(&tmp) {
+            if err.kind() != std::io::ErrorKind::NotFound {
+                eprintln!("cleanup error: {err}");
+            }
+        }
     }
 }

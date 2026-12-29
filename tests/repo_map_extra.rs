@@ -8,7 +8,11 @@ use tsugi::{BufferedEngine, PatchEngine, PatchOp};
 #[test]
 fn maps_rust_python_and_typescript_symbols() {
     let dir = std::env::temp_dir().join(format!("patcher_map_test_{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
+    if let Err(err) = fs::remove_dir_all(&dir) {
+        if err.kind() != std::io::ErrorKind::NotFound {
+            eprintln!("cleanup error: {err}");
+        }
+    }
     fs::create_dir_all(&dir).unwrap();
     let ts_file = dir.join("app.ts");
     let py_file = dir.join("util.py");
@@ -27,7 +31,11 @@ fn maps_rust_python_and_typescript_symbols() {
     })
     .unwrap();
     assert!(eng.commit().is_err());
-    let _ = fs::remove_dir_all(&dir);
+    if let Err(err) = fs::remove_dir_all(&dir) {
+        if err.kind() != std::io::ErrorKind::NotFound {
+            eprintln!("cleanup error: {err}");
+        }
+    }
 }
 
 #[cfg(all(feature = "lang-go", feature = "lang-c", feature = "lang-cpp"))]

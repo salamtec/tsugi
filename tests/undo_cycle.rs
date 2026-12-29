@@ -35,5 +35,9 @@ fn snapshot_and_restore_latest_roundtrip_bytes() {
     assert_eq!(restored, 1);
     assert_eq!(fs::read_to_string(&target).unwrap(), before);
 
-    let _ = fs::remove_dir_all(&root);
+    if let Err(err) = fs::remove_dir_all(&root) {
+        if err.kind() != std::io::ErrorKind::NotFound {
+            eprintln!("cleanup error: {err}");
+        }
+    }
 }
