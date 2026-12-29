@@ -1,20 +1,35 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-pub(crate) fn extract_batch_target_paths<T: AsRef<str>>(args: &[T]) -> Vec<PathBuf> {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum BatchMode {
+    Pb1,
+    Pb2,
+}
+
+impl BatchMode {
+    pub(crate) const fn as_str(self) -> &'static str {
+        match self {
+            Self::Pb1 => "pb1",
+            Self::Pb2 => "pb2",
+        }
+    }
+
+    pub(crate) const fn allow_extended_ops(self) -> bool {
+        matches!(self, Self::Pb2)
+    }
+}
+
+pub(crate) fn extract_batch_target_paths(args: &tsugi::BatchArgs) -> Vec<PathBuf> {
     let mut paths = Vec::new();
-    let Some(first) = args.first() else {
+    let Some(src) = args.source.as_deref() else {
         return paths;
     };
-    if first.as_ref() == "-" {
+    if src == "-" {
         return paths;
     }
-    let content = fs::read_to_string(first.as_ref()).unwrap_or_default();
-    let workdir = args
-        .windows(2)
-        .find(|w| w[0].as_ref() == "--workdir")
-        .map(|w| PathBuf::from(w[1].as_ref()))
-        .unwrap_or_else(|| PathBuf::from("."));
+    let content = fs::read_to_string(src).unwrap_or_default();
+    let workdir = args.workdir.clone().unwrap_or_else(|| PathBuf::from("."));
     for line in content.lines() {
         if let Some(rel) = line.strip_prefix("@ ") {
             let full = workdir.join(rel.trim());
@@ -26,12 +41,12 @@ pub(crate) fn extract_batch_target_paths<T: AsRef<str>>(args: &[T]) -> Vec<PathB
     paths
 }
 
-pub(crate) fn run_batch_diff_preview<T: AsRef<str>>(
-    mode: &str,
-    forwarded: &[T],
-    run_fn: fn(&str, &[String]) -> Result<String, String>,
+pub(crate) fn run_batch_diff_preview(
+    mode: BatchMode,
+    args: &tsugi::BatchArgs,
+    run_fn: fn(BatchMode, &tsugi::BatchArgs) -> Result<String, String>,
 ) -> Result<String, String> {
-    let targets = extract_batch_target_paths(forwarded);
+    let targets = extract_batch_target_paths(args);
     let before: Vec<(PathBuf, String)> = targets
         .into_iter()
         .map(|p| {
@@ -40,19 +55,16 @@ pub(crate) fn run_batch_diff_preview<T: AsRef<str>>(
         })
         .collect();
     if before.is_empty() {
-        let mut dry: Vec<String> = forwarded.iter().map(|s| s.as_ref().to_string()).collect();
-        if !dry.iter().any(|a| a == "--dry-run") {
-            dry.push("--dry-run".to_string());
-        }
-        let msg = run_fn(mode, &dry)?;
+        let mut dry_args = args.clone();
+        dry_args.dry_run = true;
+        let msg = run_fn(mode, &dry_args)?;
         return Ok(tsugi::features::preview_unified_diff(
-            Path::new(mode),
+            Path::new(mode.as_str()),
             "",
             &msg,
         ));
     }
-    let owned_fwd: Vec<String> = forwarded.iter().map(|s| s.as_ref().to_string()).collect();
-    let msg = run_fn(mode, &owned_fwd)?;
+    let msg = run_fn(mode, args)?;
     let mut diffs = Vec::new();
     for (p, old_text) in before {
         let new_text = fs::read_to_string(&p).unwrap_or_default();

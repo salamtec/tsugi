@@ -112,23 +112,15 @@ pub(crate) fn run_undo_with_diff<T: AsRef<str>>(args: &[T]) -> Result<String, St
     run_undo_cli(&UndoArgs::default())
 }
 
-pub(crate) fn run_batch_with_diff(mode: &str, args: &tsugi::BatchArgs) -> Result<String, String> {
+pub(crate) fn run_batch_with_diff(
+    mode: crate::cli_output::BatchMode,
+    args: &tsugi::BatchArgs,
+) -> Result<String, String> {
     let _ = args.validate_max_complexity()?;
-    let mut forwarded = Vec::new();
-    if let Some(src) = &args.source {
-        forwarded.push(src.clone());
-    }
-    if let Some(dir) = &args.workdir {
-        forwarded.push("--workdir".to_string());
-        forwarded.push(dir.to_string_lossy().into_owned());
-    }
-    if args.dry_run {
-        forwarded.push("--dry-run".to_string());
-    }
     if !args.diff {
-        return run_batch_mode(mode, &forwarded);
+        return run_batch_mode(mode, args);
     }
-    crate::cli_output::run_batch_diff_preview(mode, &forwarded, run_batch_mode)
+    crate::cli_output::run_batch_diff_preview(mode, args, run_batch_mode)
 }
 
 pub(crate) fn run_calls_cli(args: &tsugi::CallsArgs) -> Result<String, String> {

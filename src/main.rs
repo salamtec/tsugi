@@ -51,28 +51,12 @@ impl StepExecutor for CoreExec {
     fn finalize(&self, _steps: &[Self::Step], _buffers: &mut BTreeMap<PathBuf, String>) {}
 }
 
-fn run_batch_mode<T: AsRef<str>>(mode: &str, rest: &[T]) -> Result<String, String> {
-    let (mut workdir, mut source, mut dry_run, mut i) = (PathBuf::from("."), None, false, 0usize);
-    while i < rest.len() {
-        let cur = rest[i].as_ref();
-        let has_next = i + 1 < rest.len();
-        (cur == "--workdir" && has_next)
-            .then(|| {
-                workdir = PathBuf::from(rest[i + 1].as_ref());
-                i += 2;
-            })
-            .or_else(|| {
-                (cur == "--dry-run").then(|| {
-                    dry_run = true;
-                    i += 1;
-                })
-            })
-            .unwrap_or_else(|| {
-                source = Some(rest[i].as_ref().to_string());
-                i += 1;
-            });
-    }
-    let payload = match source.as_deref() {
+fn run_batch_mode(
+    mode: crate::cli_output::BatchMode,
+    args: &tsugi::BatchArgs,
+) -> Result<String, String> {
+    let workdir = args.workdir.clone().unwrap_or_else(|| PathBuf::from("."));
+    let payload = match args.source.as_deref() {
         None | Some("-") => {
             let mut buf = String::new();
             io::stdin()
@@ -88,13 +72,9 @@ fn run_batch_mode<T: AsRef<str>>(mode: &str, rest: &[T]) -> Result<String, Strin
     (!payload.contains('\r'))
         .then_some(())
         .ok_or_else(|| "CR rejected in patch payload".to_string())?;
-    let steps = if mode == "pb1" {
-        parse_stream(&payload, false)
-    } else {
-        parse_stream(&payload, true)
-    }?;
-    let count = execute_steps(&workdir, &CoreExec, &steps, dry_run, 15)?;
-    Ok(format!("{mode} applied ({count} ops)"))
+    let steps = parse_stream(&payload, mode.allow_extended_ops())?;
+    let count = execute_steps(&workdir, &CoreExec, &steps, args.dry_run, 15)?;
+    Ok(format!("{} applied ({count} ops)", mode.as_str()))
 }
 
 use clap::{CommandFactory, Parser, Subcommand};
@@ -178,8 +158,8 @@ fn main() {
             Ok(String::new())
         }
         Commands::Mcp => run_mcp_stdio(),
-        Commands::Pb1(args) => run_batch_with_diff("pb1", &args),
-        Commands::Pb2(args) => run_batch_with_diff("pb2", &args),
+        Commands::Pb1(args) => run_batch_with_diff(crate::cli_output::BatchMode::Pb1, &args),
+        Commands::Pb2(args) => run_batch_with_diff(crate::cli_output::BatchMode::Pb2, &args),
         Commands::Version => Ok(env!("CARGO_PKG_VERSION").to_string()),
     };
     match res {
