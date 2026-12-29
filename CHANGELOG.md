@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0] - 2026-12-30
+
+### Changed
+- Reorganized crate sources into native domain module trees without `#[path]` attributes.
+- Replaced intermediate string-based CLI argument bridges with typed structs and `BatchMode`.
+- Propagated non-`NotFound` file read errors and removed production `.unwrap()` calls.
+
 ## [0.1.0] - 2026-12-29
 
 ### Added
