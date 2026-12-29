@@ -88,11 +88,16 @@ pub(crate) fn run_map_with_ignore(args: &tsugi::MapArgs) -> Result<String, Strin
     ))
 }
 
-pub(crate) fn run_undo_with_diff(args: &[String]) -> Result<String, String> {
-    if !args.iter().any(|a| a == "--diff") {
+pub(crate) fn run_undo_with_diff<T: AsRef<str>>(args: &[T]) -> Result<String, String> {
+    if !args.iter().any(|a| a.as_ref() == "--diff") {
         return run_undo_cli(&UndoArgs::default());
     }
-    let clean: Vec<String> = args.iter().filter(|a| *a != "--diff").cloned().collect();
+    let clean: Vec<String> = args
+        .iter()
+        .map(AsRef::as_ref)
+        .filter(|a| *a != "--diff")
+        .map(str::to_string)
+        .collect();
     if clean.len() == 2 {
         let snap = fs::read_to_string(&clean[0])
             .map_err(|err| format!("Failed to read snapshot {}: {err}", clean[0]))?;

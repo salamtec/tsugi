@@ -209,30 +209,7 @@ impl AstScopeArg {
     }
 }
 
-impl GrepArgs {
-    /// Converts typed options into canonical tokens for grep handlers.
-    pub fn to_cli_args(&self) -> Vec<String> {
-        let mut out = vec![self.pattern.clone()];
-        for p in &self.paths {
-            out.push(p.to_string_lossy().into_owned());
-        }
-        if let Some(ext) = &self.ext {
-            out.push("--ext".to_string());
-            out.push(ext.clone());
-        }
-        if self.ignore_case {
-            out.push("-i".to_string());
-        }
-        if let Some(scope) = self.ast {
-            out.push("--ast".to_string());
-            out.push(scope.as_str().to_string());
-        }
-        if self.json {
-            out.push("--json".to_string());
-        }
-        out
-    }
-}
+impl GrepArgs {}
 
 /// Arguments for printing a structural symbol map of files or directories.
 #[derive(Args, Clone, Debug)]
