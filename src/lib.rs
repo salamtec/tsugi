@@ -51,5 +51,6 @@ pub use history::{
 pub use inspect::{format_inspect_records, inspect_specs, run_inspect_cli, InspectRecord};
 pub use repo_map::{build_file_map, format_repo_map, run_map_cli, MapEntry};
 pub use span::{resolve_symbol_span, SymbolSpan};
+pub mod arch_checks;
 pub mod features;
 pub mod opcode_table;
