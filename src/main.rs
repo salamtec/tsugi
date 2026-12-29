@@ -1,4 +1,5 @@
 mod cli_aux;
+mod cli_output;
 mod cli_ro;
 mod dsl;
 mod mcp;

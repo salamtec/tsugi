@@ -8,23 +8,8 @@ pub(crate) fn collect_rs_sources(dir: &Path, out: &mut Vec<(PathBuf, String)>) {
     tsugi::opcode_table::collect_sources_with_exts(dir, &["rs"], out);
 }
 
-pub(crate) fn run_api_diff_cli(rest: &[String]) -> Result<String, String> {
-    if rest.len() != 2 {
-        return Err("Usage: tsugi api-diff <before_file> <after_file>".to_string());
-    }
-    let before =
-        fs::read_to_string(&rest[0]).map_err(|err| format!("Failed to read {}: {err}", rest[0]))?;
-    let after =
-        fs::read_to_string(&rest[1]).map_err(|err| format!("Failed to read {}: {err}", rest[1]))?;
-    let (removed, added) = tsugi::features::diff_public_api(&before, &after);
-    let mut lines = Vec::new();
-    for item in removed {
-        lines.push(format!("- {item}"));
-    }
-    for item in added {
-        lines.push(format!("+ {item}"));
-    }
-    Ok(lines.join("\n"))
+pub(crate) fn run_api_diff_cli(args: &[String]) -> Result<String, String> {
+    crate::cli_output::format_api_diff_output(args)
 }
 
 pub(crate) fn run_check_deps_cli(args: &[String]) -> Result<String, String> {
@@ -32,18 +17,7 @@ pub(crate) fn run_check_deps_cli(args: &[String]) -> Result<String, String> {
 }
 
 pub(crate) fn run_prune_cli(args: &[String]) -> Result<String, String> {
-    let (exts, rest) = tsugi::opcode_table::split_ext_flag(args)?;
-    if rest.len() != 2 {
-        return Err("Usage: tsugi prune <dir> <symbol> [--ext rs,py]".to_string());
-    }
-    let ext_refs: Vec<&str> = exts.iter().map(String::as_str).collect();
-    let mut files = Vec::new();
-    tsugi::opcode_table::collect_sources_with_exts(Path::new(&rest[0]), &ext_refs, &mut files);
-    if tsugi::features::can_safely_prune(&files, &rest[1]) {
-        Ok(format!("safe to prune {}", rest[1]))
-    } else {
-        Err(format!("symbol {} is still referenced", rest[1]))
-    }
+    crate::cli_output::format_prune_output(args)
 }
 
 pub(crate) fn run_grep_with_ast(args: &[String]) -> Result<String, String> {
@@ -223,17 +197,14 @@ fn consume_batch_flag(
 }
 
 pub(crate) fn run_batch_with_diff(mode: &str, args: &[String]) -> Result<String, String> {
-    let mut parsed = parse_batch_cli_flags(args)?;
-    let _ = &parsed.policy;
+    let parsed = parse_batch_cli_flags(args)?;
+    if parsed.policy.max_lines == 0 {
+        return Err("--max-lines must be > 0".to_string());
+    }
     if !parsed.wants_diff {
         return run_batch_mode(mode, &parsed.forwarded);
     }
-    if !parsed.forwarded.iter().any(|a| a == "--dry-run") {
-        parsed.forwarded.push("--dry-run".to_string());
-    }
-    let msg = run_batch_mode(mode, &parsed.forwarded)?;
-    let preview = tsugi::features::preview_unified_diff(Path::new(mode), "", &msg);
-    Ok(preview)
+    crate::cli_output::run_batch_diff_preview(mode, &parsed.forwarded, run_batch_mode)
 }
 
 pub(crate) fn run_calls_cli(rest: &[String]) -> Result<String, String> {
