@@ -122,15 +122,9 @@ enum Commands {
         spec: tsugi::SpecArgs,
     },
     /// Check whether a symbol has zero non-test references
-    Prune {
-        #[command(flatten)]
-        spec: tsugi::SpecArgs,
-    },
+    Prune(tsugi::PruneArgs),
     /// Print intra-file caller -> callee edges
-    Calls {
-        #[command(flatten)]
-        spec: tsugi::SpecArgs,
-    },
+    Calls(tsugi::CallsArgs),
     /// Search AST/text patterns across files
     Grep(tsugi::GrepArgs),
     /// Roll back the latest recorded edit snapshot
@@ -164,7 +158,7 @@ enum Commands {
 
 use cli_ro::{
     run_batch_with_diff, run_calls_cli, run_check_deps_cli, run_grep_with_ast,
-    run_inspect_with_deps, run_map_with_ignore, run_prune_cli, run_undo_with_diff,
+    run_inspect_with_deps, run_map_with_ignore, run_undo_with_diff,
 };
 
 fn main() {
@@ -172,8 +166,8 @@ fn main() {
     let res = match cli.command {
         Commands::ApiDiff(args) => crate::cli_output::format_api_diff_output(&args),
         Commands::CheckDeps { spec } => run_check_deps_cli(&spec.items),
-        Commands::Prune { spec } => run_prune_cli(&spec.items),
-        Commands::Calls { spec } => run_calls_cli(&spec.items),
+        Commands::Prune(args) => crate::cli_output::format_prune_output(&args),
+        Commands::Calls(args) => run_calls_cli(&args),
         Commands::Grep(args) => run_grep_with_ast(&args.to_cli_args()),
         Commands::Undo { spec } => run_undo_with_diff(&spec.items),
         Commands::Inspect { spec } => run_inspect_with_deps(&spec.items),

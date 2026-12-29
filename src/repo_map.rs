@@ -161,7 +161,7 @@ fn matches_ext(path: &Path, ext_filter: Option<&str>) -> bool {
     }
 }
 
-fn iter_target_files(root: &Path, ext_filter: Option<&str>, out: &mut Vec<PathBuf>) {
+pub fn iter_target_files(root: &Path, ext_filter: Option<&str>, out: &mut Vec<PathBuf>) {
     const SKIP: &[&str] = &[
         ".git",
         "target",

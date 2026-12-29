@@ -12,10 +12,6 @@ pub(crate) fn run_check_deps_cli(args: &[String]) -> Result<String, String> {
     tsugi::opcode_table::run_check_deps_flexible(args)
 }
 
-pub(crate) fn run_prune_cli(args: &[String]) -> Result<String, String> {
-    crate::cli_output::format_prune_output(args)
-}
-
 pub(crate) fn run_grep_with_ast(args: &[String]) -> Result<String, String> {
     let mut mode: Option<tsugi::features::AstFilter> = None;
     let mut rest = Vec::with_capacity(args.len());
@@ -203,22 +199,12 @@ pub(crate) fn run_batch_with_diff(mode: &str, args: &[String]) -> Result<String,
     crate::cli_output::run_batch_diff_preview(mode, &parsed.forwarded, run_batch_mode)
 }
 
-pub(crate) fn run_calls_cli(rest: &[String]) -> Result<String, String> {
-    let mut file: Option<&str> = None;
-    let mut as_json = false;
-    for arg in rest {
-        if arg == "--json" {
-            as_json = true;
-        } else if file.is_none() {
-            file = Some(arg.as_str());
-        } else {
-            return Err(format!("Unexpected argument for calls: {arg}"));
-        }
-    }
-    let path = file.ok_or_else(|| "Usage: tsugi calls <file> [--json]".to_string())?;
-    let text = fs::read_to_string(path).map_err(|err| format!("Failed to read {path}: {err}"))?;
+pub(crate) fn run_calls_cli(args: &tsugi::CallsArgs) -> Result<String, String> {
+    let path = args.file.to_string_lossy();
+    let text = std::fs::read_to_string(&args.file)
+        .map_err(|err| format!("Failed to read {path}: {err}"))?;
     let edges = tsugi::features::call_edges_in_source(&text);
-    if as_json {
+    if args.json {
         let rows: Vec<(String, usize, String)> = edges
             .into_iter()
             .map(|(caller, callee)| (path.to_string(), 0, format!("{caller} -> {callee}")))

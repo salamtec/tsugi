@@ -92,25 +92,41 @@ pub(crate) fn format_api_diff_output(args: &tsugi::ApiDiffArgs) -> Result<String
     Ok(lines.join("\n"))
 }
 
-pub(crate) fn format_prune_output(args: &[String]) -> Result<String, String> {
-    let as_json = args.iter().any(|a| a == "--json");
-    let filtered: Vec<String> = args.iter().filter(|a| *a != "--json").cloned().collect();
-    let (exts, rest) = tsugi::opcode_table::split_ext_flag(&filtered)?;
-    if rest.len() != 2 {
-        return Err("Usage: tsugi prune <dir> <symbol> [--ext rs,py] [--json]".to_string());
-    }
-    let ext_refs: Vec<&str> = exts.iter().map(String::as_str).collect();
+pub(crate) fn format_prune_output(args: &tsugi::PruneArgs) -> Result<String, String> {
+    let ext_list: Vec<&str> = match &args.ext {
+        Some(raw) if !raw.trim().is_empty() => raw
+            .split(',')
+            .map(|s| s.trim().trim_start_matches('.'))
+            .filter(|s| !s.is_empty())
+            .collect(),
+        _ => vec!["rs", "py", "ts", "tsx", "js", "jsx"],
+    };
+    let dir_str = args.dir.to_string_lossy().into_owned();
     let mut files = Vec::new();
-    tsugi::opcode_table::collect_sources_with_exts(Path::new(&rest[0]), &ext_refs, &mut files);
-    let safe = tsugi::features::can_safely_prune(&files, &rest[1]);
-    if as_json {
-        let status = if safe { "safe" } else { "referenced" };
-        let rows = vec![(rest[0].clone(), 0, format!("{status}: {}", rest[1]))];
-        return Ok(tsugi::features::format_json_records("prune", &rows));
+    tsugi::repo_map::iter_target_files(&args.dir, None, &mut files);
+    let mut loaded = Vec::new();
+    for path in files {
+        let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
+        if ext_list.contains(&ext) {
+            if let Ok(text) = std::fs::read_to_string(&path) {
+                loaded.push((path, text));
+            }
+        }
     }
-    if safe {
-        Ok(format!("safe to prune {}", rest[1]))
+    let safe = tsugi::arch_checks::can_safely_prune(&loaded, &args.symbol);
+    let msg = if safe {
+        format!("safe: {}", args.symbol)
     } else {
-        Err(format!("symbol {} is still referenced", rest[1]))
+        format!("referenced: {}", args.symbol)
+    };
+    let out = if args.json {
+        tsugi::features::format_json_records("prune", &[(dir_str, 0, msg)])
+    } else {
+        msg
+    };
+    if safe {
+        Ok(out)
+    } else {
+        Err(out)
     }
 }
