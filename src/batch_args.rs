@@ -88,49 +88,9 @@ fn resolve_max_complexity(explicit: Option<usize>) -> Result<Option<usize>, Stri
 }
 
 impl BatchArgs {
-    /// Validates environment overrides and converts typed options into canonical flag tokens.
-    pub fn try_to_cli_args(&self) -> Result<Vec<String>, String> {
-        let mut out = Vec::new();
-        if let Some(src) = &self.source {
-            out.push(src.clone());
-        }
-        if let Some(dir) = &self.workdir {
-            out.push("--workdir".to_string());
-            out.push(dir.to_string_lossy().into_owned());
-        }
-        if self.clean {
-            out.push("--clean".to_string());
-        }
-        if self.dry_run {
-            out.push("--dry-run".to_string());
-        }
-        if self.diff {
-            out.push("--diff".to_string());
-        }
-        if let Some(n) = resolve_max_complexity(self.max_complexity)? {
-            out.push("--max-complexity".to_string());
-            out.push(n.to_string());
-        }
-        if let Some(n) = self.max_lines {
-            out.push("--max-lines".to_string());
-            out.push(n.to_string());
-        }
-        if let Some(mode) = self.count_lines {
-            out.push("--count-lines".to_string());
-            out.push(mode.as_str().to_string());
-        }
-        if let Some(ext) = &self.limit_ext {
-            out.push("--limit-ext".to_string());
-            out.push(ext.clone());
-        }
-        if self.lsp_check {
-            out.push("--lsp-check".to_string());
-        }
-        if let Some(cmd) = &self.test_cmd {
-            out.push("--test-cmd".to_string());
-            out.push(cmd.clone());
-        }
-        Ok(out)
+    /// Resolves and validates `--max-complexity` including environment overrides.
+    pub fn validate_max_complexity(&self) -> Result<Option<usize>, String> {
+        resolve_max_complexity(self.max_complexity)
     }
 }
 

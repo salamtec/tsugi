@@ -178,12 +178,8 @@ fn main() {
             Ok(String::new())
         }
         Commands::Mcp => run_mcp_stdio(),
-        Commands::Pb1(args) => args
-            .try_to_cli_args()
-            .and_then(|v| run_batch_with_diff("pb1", &v)),
-        Commands::Pb2(args) => args
-            .try_to_cli_args()
-            .and_then(|v| run_batch_with_diff("pb2", &v)),
+        Commands::Pb1(args) => run_batch_with_diff("pb1", &args),
+        Commands::Pb2(args) => run_batch_with_diff("pb2", &args),
         Commands::Version => Ok(env!("CARGO_PKG_VERSION").to_string()),
     };
     match res {
