@@ -37,7 +37,7 @@ fn snapshot_and_restore_latest_roundtrip_bytes() {
 
     if let Err(err) = fs::remove_dir_all(&root) {
         if err.kind() != std::io::ErrorKind::NotFound {
-            eprintln!("cleanup error: {err}");
+            panic!("cleanup error: {err}");
         }
     }
 }

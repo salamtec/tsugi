@@ -64,7 +64,7 @@ fn failed_second_step_leaves_disk_untouched() {
 
     if let Err(err) = fs::remove_dir_all(&dir) {
         if err.kind() != std::io::ErrorKind::NotFound {
-            eprintln!("cleanup error: {err}");
+            panic!("cleanup error: {err}");
         }
     }
 }
@@ -106,7 +106,7 @@ fn cli_map_inspect_and_grep_smoke_utf8_crlf() {
 
     if let Err(err) = fs::remove_dir_all(&dir) {
         if err.kind() != std::io::ErrorKind::NotFound {
-            eprintln!("cleanup error: {err}");
+            panic!("cleanup error: {err}");
         }
     }
 }
@@ -128,7 +128,7 @@ fn rejects_parent_traversal_outside_workdir() {
 
     if let Err(err) = fs::remove_dir_all(&parent) {
         if err.kind() != std::io::ErrorKind::NotFound {
-            eprintln!("cleanup error: {err}");
+            panic!("cleanup error: {err}");
         }
     }
 }
@@ -190,7 +190,7 @@ fn cli_map_and_inspect_ts_and_js() {
 
     if let Err(err) = fs::remove_dir_all(&dir) {
         if err.kind() != std::io::ErrorKind::NotFound {
-            eprintln!("cleanup error: {err}");
+            panic!("cleanup error: {err}");
         }
     }
 }

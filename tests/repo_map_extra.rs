@@ -10,7 +10,7 @@ fn maps_rust_python_and_typescript_symbols() {
     let dir = std::env::temp_dir().join(format!("patcher_map_test_{}", std::process::id()));
     if let Err(err) = fs::remove_dir_all(&dir) {
         if err.kind() != std::io::ErrorKind::NotFound {
-            eprintln!("cleanup error: {err}");
+            panic!("cleanup error: {err}");
         }
     }
     fs::create_dir_all(&dir).unwrap();
@@ -33,7 +33,7 @@ fn maps_rust_python_and_typescript_symbols() {
     assert!(eng.commit().is_err());
     if let Err(err) = fs::remove_dir_all(&dir) {
         if err.kind() != std::io::ErrorKind::NotFound {
-            eprintln!("cleanup error: {err}");
+            panic!("cleanup error: {err}");
         }
     }
 }
