@@ -180,7 +180,7 @@ fn flush_buffers(
 }
 
 /// Executes domain-specific `steps` atomically inside `workdir` with rollback and `--dry-run` diffs.
-pub use crate::complexity::check_max_fn_complexity;
+pub use crate::complexity::{check_max_fn_complexity, check_max_fn_complexity_delta};
 
 pub fn execute_steps<E: StepExecutor>(
     workdir: &Path,
@@ -208,7 +208,8 @@ pub fn execute_steps<E: StepExecutor>(
     })?;
     exec.finalize(steps, &mut buffers);
     for (p, text) in &buffers {
-        check_max_fn_complexity(p, text, max_complexity)?;
+        let before = backups.get(p).and_then(Option::as_deref);
+        check_max_fn_complexity_delta(p, before, text, max_complexity)?;
     }
     buffers
         .iter()

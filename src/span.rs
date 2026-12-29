@@ -47,7 +47,10 @@ fn build_span(item: Node<'_>, outer: Node<'_>, lines: &[&str], is_py: bool) -> S
     let trivia_start = walk_trivia_start(outer, lines);
     let header_start = item.start_position().row;
     let end = item.end_position().row + 1;
-    let delete_end = usize::from(end < lines.len() && lines[end].trim().is_empty()) + end;
+    let mut delete_end = end;
+    while delete_end < lines.len() && lines[delete_end].trim().is_empty() {
+        delete_end += 1;
+    }
     let (header_end, body_start, body_end) =
         item.child_by_field_name("body")
             .map_or((end, end, end), |body| {
@@ -76,6 +79,19 @@ fn build_span(item: Node<'_>, outer: Node<'_>, lines: &[&str], is_py: bool) -> S
         delete_end,
         outer_start: trivia_start,
         outer_end: end,
+    }
+}
+
+#[cfg(test)]
+mod delete_span_tests {
+    use super::resolve_symbol_span;
+
+    #[test]
+    fn consumes_pep8_double_blank_lines_after_deleted_python_fn() {
+        let src = "def first():\n    return 1\n\n\ndef second():\n    return 2\n";
+        let span = resolve_symbol_span(src, "first", true).unwrap();
+        let lines: Vec<&str> = src.lines().collect();
+        assert_eq!(lines[span.delete_end], "def second():");
     }
 }
 

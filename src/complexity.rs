@@ -53,23 +53,28 @@ fn collect_max_fn(node: tree_sitter::Node<'_>, text: &str, spec: &LangSpec, best
     }
 }
 
-pub fn check_max_fn_complexity(
-    path: &Path,
-    text: &str,
-    max_complexity: usize,
-) -> Result<(), String> {
+pub fn max_fn_complexity(path: &Path, text: &str) -> Result<usize, String> {
     let Some(spec) = lang_for_path(path) else {
-        return Ok(());
+        return Ok(0);
     };
     let mut parser = tree_sitter::Parser::new();
     parser
         .set_language(&(spec.language)())
         .map_err(|e| e.to_string())?;
     let Some(tree) = parser.parse(text, None) else {
-        return Ok(());
+        return Ok(0);
     };
     let mut c = 0usize;
     collect_max_fn(tree.root_node(), text, spec, &mut c);
+    Ok(c)
+}
+
+pub fn check_max_fn_complexity(
+    path: &Path,
+    text: &str,
+    max_complexity: usize,
+) -> Result<(), String> {
+    let c = max_fn_complexity(path, text)?;
     if c > max_complexity {
         return Err(format!(
             "Arborist check failed in {}: cognitive complexity {c} > {max_complexity}",
@@ -79,9 +84,42 @@ pub fn check_max_fn_complexity(
     Ok(())
 }
 
+pub fn check_max_fn_complexity_delta(
+    path: &Path,
+    before: Option<&str>,
+    after: &str,
+    max_complexity: usize,
+) -> Result<(), String> {
+    let after_score = max_fn_complexity(path, after)?;
+    if after_score <= max_complexity {
+        return Ok(());
+    }
+    if let Some(prev) = before {
+        if after_score <= max_fn_complexity(path, prev)? {
+            return Ok(());
+        }
+    }
+    Err(format!(
+        "Arborist check failed in {}: cognitive complexity {after_score} > {max_complexity}",
+        path.display()
+    ))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn allows_non_increasing_complexity_delta_above_limit() {
+        let p = Path::new("a.rs");
+        let before = "fn f(a: bool, b: bool, c: bool) { if a && b && c {} }\n";
+        let same_score = "fn f(x: bool, y: bool, z: bool) { if x && y && z {} }\n";
+        let worse_score =
+            "fn f(x: bool, y: bool, z: bool, w: bool) { if x && y && z { if w {} } }\n";
+        assert!(check_max_fn_complexity_delta(p, Some(before), same_score, 1).is_ok());
+        assert!(check_max_fn_complexity_delta(p, Some(before), worse_score, 1).is_err());
+        assert!(check_max_fn_complexity_delta(p, None, same_score, 1).is_err());
+    }
 
     #[test]
     fn scores_boolean_chains_and_isolates_nested_fns() {
