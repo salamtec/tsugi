@@ -53,11 +53,7 @@ fn validate_buffer(path: &Path, content: &str) -> Result<(), String> {
     (!content.contains('\r'))
         .then_some(())
         .ok_or_else(|| format!("CR rejected in {}", path.display()))?;
-    let is_rs = path.extension().and_then(|s| s.to_str()) == Some("rs");
-    let too_long = is_rs && content.lines().count() > 299;
-    (!too_long)
-        .then_some(())
-        .ok_or_else(|| format!("{} exceeds 299 lines", path.display()))?;
+    crate::policy::WritePolicy::load(Path::new(".")).check_content(path, content)?;
     syntax::validate_path_ast(path, content)
 }
 

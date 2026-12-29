@@ -87,7 +87,9 @@ fn parse_pb2_op(lines: &[&str], idx: usize, path: String) -> Result<(BatchStep, 
         };
         return Ok((BatchStep::Op(op), end + 1));
     }
-    if line == "R <<" || line == "R* <<" {
+    if tsugi::opcode_table::lookup_core_opcode(line).is_some_and(|s| {
+        s.action == tsugi::opcode_table::CoreOpcodeAction::ReplaceBlock && line == s.prefix
+    }) {
         let mid = find_marker(lines, idx + 1, "===")
             .ok_or_else(|| format!("pb2 line {}: missing === in R << block", idx + 1))?;
         let end = find_marker(lines, mid + 1, ">>>")

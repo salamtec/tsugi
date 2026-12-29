@@ -104,7 +104,18 @@ pub fn parse_deps_rules(text: &str) -> Result<Vec<ForbiddenEdge>, String> {
 pub fn collect_sources_with_exts(dir: &Path, exts: &[&str], out: &mut Vec<(PathBuf, String)>) {
     for entry in read_sorted_dir_paths_with_ignore(dir, "scan", true) {
         let name = entry.file_name().and_then(|n| n.to_str()).unwrap_or("");
-        if matches!(name, ".git" | "target" | ".venv" | "node_modules") {
+        if matches!(
+            name,
+            ".git"
+                | "target"
+                | ".venv"
+                | "node_modules"
+                | "dist"
+                | "build"
+                | "__pycache__"
+                | ".next"
+                | ".mypy_cache"
+        ) {
             continue;
         }
         if entry.is_dir() {
@@ -149,13 +160,35 @@ pub fn split_ext_flag(args: &[String]) -> Result<(Vec<String>, Vec<String>), Str
 }
 
 /// Executes `check-deps` against `.tsugi-deps` or a single inline rule with `--ext` support.
+/// Splits optional `--rules <file>` from positional arguments.
+pub fn split_rules_flag(args: &[String]) -> Result<(Option<PathBuf>, Vec<String>), String> {
+    let mut rules_path = None;
+    let mut rest = Vec::with_capacity(args.len());
+    let mut i = 0usize;
+    while i < args.len() {
+        if args[i] == "--rules" {
+            let val = args
+                .get(i + 1)
+                .ok_or_else(|| "Missing path for --rules <file>".to_string())?;
+            rules_path = Some(PathBuf::from(val));
+            i += 2;
+        } else {
+            rest.push(args[i].clone());
+            i += 1;
+        }
+    }
+    Ok((rules_path, rest))
+}
+
+/// Executes `check-deps` against `.tsugi-deps`, `--rules <file>`, or a single inline rule.
 pub fn run_check_deps_flexible(args: &[String]) -> Result<String, String> {
-    let (exts, rest) = split_ext_flag(args)?;
+    let (exts, after_ext) = split_ext_flag(args)?;
+    let (rules_override, rest) = split_rules_flag(&after_ext)?;
     let root = match rest.len() {
         1 | 3 => Path::new(&rest[0]),
         _ => {
             return Err(
-                "Usage: tsugi check-deps <dir> [<from_prefix> <forbidden_token>] [--ext rs,py]"
+                "Usage: tsugi check-deps <dir> [<from_prefix> <forbidden_token>] [--rules file] [--ext rs,py]"
                     .to_string(),
             );
         }
@@ -166,7 +199,7 @@ pub fn run_check_deps_flexible(args: &[String]) -> Result<String, String> {
             to_token: rest[2].clone(),
         }]
     } else {
-        let cfg_path = root.join(".tsugi-deps");
+        let cfg_path = rules_override.unwrap_or_else(|| root.join(".tsugi-deps"));
         let cfg_text = fs::read_to_string(&cfg_path)
             .map_err(|err| format!("Failed to read {}: {err}", cfg_path.display()))?;
         parse_deps_rules(&cfg_text)?

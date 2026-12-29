@@ -152,15 +152,84 @@ pub(crate) fn run_undo_with_diff(args: &[String]) -> Result<String, String> {
     run_undo_cli(&clean)
 }
 
+pub(crate) struct BatchCliFlags {
+    pub(crate) wants_diff: bool,
+    pub(crate) policy: tsugi::policy::WritePolicy,
+    pub(crate) forwarded: Vec<String>,
+}
+
+pub(crate) fn parse_batch_cli_flags(args: &[String]) -> Result<BatchCliFlags, String> {
+    let mut wants_diff = false;
+    let mut policy = tsugi::policy::WritePolicy::load(Path::new("."));
+    let mut forwarded = Vec::with_capacity(args.len());
+    let mut i = 0usize;
+    while i < args.len() {
+        i = consume_batch_flag(args, i, &mut wants_diff, &mut policy, &mut forwarded)?;
+    }
+    Ok(BatchCliFlags {
+        wants_diff,
+        policy,
+        forwarded,
+    })
+}
+
+fn consume_batch_flag(
+    args: &[String],
+    i: usize,
+    wants_diff: &mut bool,
+    policy: &mut tsugi::policy::WritePolicy,
+    forwarded: &mut Vec<String>,
+) -> Result<usize, String> {
+    match args[i].as_str() {
+        "--diff" => {
+            *wants_diff = true;
+            Ok(i + 1)
+        }
+        "--max-lines" => {
+            let val = args
+                .get(i + 1)
+                .ok_or_else(|| "Missing value for --max-lines <N>".to_string())?;
+            policy.max_lines = val
+                .parse()
+                .map_err(|err| format!("Invalid --max-lines '{val}': {err}"))?;
+            Ok(i + 2)
+        }
+        "--count-lines" => {
+            let val = args
+                .get(i + 1)
+                .ok_or_else(|| "Missing value for --count-lines <all|nonblank|code>".to_string())?;
+            policy.count_lines = tsugi::policy::LineCountMode::parse(val)?;
+            Ok(i + 2)
+        }
+        "--limit-ext" => {
+            let val = args
+                .get(i + 1)
+                .ok_or_else(|| "Missing value for --limit-ext <rs,py,ts>".to_string())?;
+            policy.limit_exts = val
+                .split(',')
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(str::to_string)
+                .collect();
+            Ok(i + 2)
+        }
+        _ => {
+            forwarded.push(args[i].clone());
+            Ok(i + 1)
+        }
+    }
+}
+
 pub(crate) fn run_batch_with_diff(mode: &str, args: &[String]) -> Result<String, String> {
-    if !args.iter().any(|a| a == "--diff") {
-        return run_batch_mode(mode, args);
+    let mut parsed = parse_batch_cli_flags(args)?;
+    let _ = &parsed.policy;
+    if !parsed.wants_diff {
+        return run_batch_mode(mode, &parsed.forwarded);
     }
-    let mut forwarded: Vec<String> = args.iter().filter(|a| *a != "--diff").cloned().collect();
-    if !forwarded.iter().any(|a| a == "--dry-run") {
-        forwarded.push("--dry-run".to_string());
+    if !parsed.forwarded.iter().any(|a| a == "--dry-run") {
+        parsed.forwarded.push("--dry-run".to_string());
     }
-    let msg = run_batch_mode(mode, &forwarded)?;
+    let msg = run_batch_mode(mode, &parsed.forwarded)?;
     let preview = tsugi::features::preview_unified_diff(Path::new(mode), "", &msg);
     Ok(preview)
 }

@@ -54,3 +54,4 @@ pub use span::{resolve_symbol_span, SymbolSpan};
 pub mod arch_checks;
 pub mod features;
 pub mod opcode_table;
+pub mod policy;
