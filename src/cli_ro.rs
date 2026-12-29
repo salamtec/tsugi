@@ -8,50 +8,38 @@ pub(crate) fn collect_rs_sources(dir: &Path, out: &mut Vec<(PathBuf, String)>) {
     tsugi::opcode_table::collect_sources_with_exts(dir, &["rs"], out);
 }
 
-pub(crate) fn run_grep_with_ast(args: &[String]) -> Result<String, String> {
-    let mut mode: Option<tsugi::features::AstFilter> = None;
-    let mut rest = Vec::with_capacity(args.len());
-    let mut i = 0usize;
-    while i < args.len() {
-        if args[i] == "--ast" {
-            let val = args
-                .get(i + 1)
-                .ok_or_else(|| "Missing value for --ast (expected code|sig|fn)".to_string())?;
-            mode = Some(match val.as_str() {
-                "code" => tsugi::features::AstFilter::CodeOnly,
-                "sig" => tsugi::features::AstFilter::SignatureOnly,
-                "fn" => tsugi::features::AstFilter::FnOnly,
-                other => {
-                    return Err(format!(
-                        "Invalid --ast filter '{other}' (expected code|sig|fn)"
-                    ))
-                }
-            });
-            i += 2;
+fn load_ast_targets(paths: &[std::path::PathBuf]) -> Vec<(std::path::PathBuf, String)> {
+    let mut files = Vec::new();
+    if paths.is_empty() {
+        collect_rs_sources(std::path::Path::new("."), &mut files);
+        return files;
+    }
+    for target in paths {
+        if target.is_file() {
+            if let Ok(text) = std::fs::read_to_string(target) {
+                files.push((target.clone(), text));
+            }
         } else {
-            rest.push(args[i].clone());
-            i += 1;
+            collect_rs_sources(target, &mut files);
         }
     }
-    let Some(filter) = mode else {
+    files
+}
+
+pub(crate) fn run_grep_with_ast(args: &tsugi::GrepArgs) -> Result<String, String> {
+    let Some(ast_mode) = args.ast else {
         return run_grep(args);
     };
-    if rest.len() < 2 {
-        return Err("Usage: tsugi grep --ast <code|sig|fn> <pattern> <path>".to_string());
-    }
-    let needle = &rest[0];
-    let target = Path::new(&rest[1]);
-    let mut files = Vec::new();
-    if target.is_file() {
-        let text = fs::read_to_string(target)
-            .map_err(|err| format!("Failed to read {}: {err}", target.display()))?;
-        files.push((target.to_path_buf(), text));
-    } else {
-        collect_rs_sources(target, &mut files);
-    }
+    let filter = match ast_mode.as_str() {
+        "code" => tsugi::features::AstFilter::CodeOnly,
+        "sig" => tsugi::features::AstFilter::SignatureOnly,
+        "fn" => tsugi::features::AstFilter::FnOnly,
+        other => return Err(format!("Unknown --ast mode: {other}")),
+    };
+    let files = load_ast_targets(&args.paths);
     let mut out = Vec::new();
     for (fp, text) in files {
-        for (line_no, line) in tsugi::features::ast_grep_lines(&text, needle, filter) {
+        for (line_no, line) in tsugi::features::ast_grep_lines(&text, &args.pattern, filter) {
             out.push(format!("{}:{line_no}:{line}", fp.display()));
         }
     }

@@ -165,7 +165,7 @@ fn main() {
         Commands::CheckDeps(args) => tsugi::opcode_table::run_check_deps(&args),
         Commands::Prune(args) => crate::cli_output::format_prune_output(&args),
         Commands::Calls(args) => run_calls_cli(&args),
-        Commands::Grep(args) => run_grep_with_ast(&args.to_cli_args()),
+        Commands::Grep(args) => run_grep_with_ast(&args),
         Commands::Undo { spec } => run_undo_with_diff(&spec.items),
         Commands::Inspect { spec } => run_inspect_with_deps(&spec.items),
         Commands::Replace(args) => run_replace(&args),
