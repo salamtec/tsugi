@@ -1,3 +1,22 @@
+pub(crate) fn read_sorted_dir_paths(dir: &Path, label: &str) -> Vec<PathBuf> {
+    let rd = match fs::read_dir(dir) {
+        Ok(rd) => rd,
+        Err(err) => {
+            eprintln!("{label} read_dir error for {}: {err}", dir.display());
+            return Vec::new();
+        }
+    };
+    let mut entries = Vec::new();
+    for entry in rd {
+        match entry {
+            Ok(item) => entries.push(item.path()),
+            Err(err) => eprintln!("{label} read_dir entry error in {}: {err}", dir.display()),
+        }
+    }
+    entries.sort();
+    entries
+}
+
 use std::fs;
 use std::path::{Path, PathBuf};
 use tree_sitter::{Language, Node, Parser};
@@ -170,15 +189,7 @@ fn iter_target_files(root: &Path, ext_filter: Option<&str>, out: &mut Vec<PathBu
         }
         return;
     }
-    let rd = match fs::read_dir(root) {
-        Ok(rd) => rd,
-        Err(err) => {
-            eprintln!("map read_dir error for {}: {err}", root.display());
-            return;
-        }
-    };
-    let mut entries: Vec<PathBuf> = rd.flatten().map(|e| e.path()).collect();
-    entries.sort();
+    let entries = read_sorted_dir_paths(root, "map");
     for p in entries {
         let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("");
         if !(p.is_dir() && SKIP.contains(&name)) {
@@ -191,8 +202,12 @@ fn iter_target_files(root: &Path, ext_filter: Option<&str>, out: &mut Vec<PathBu
 pub fn format_repo_map(files: &[PathBuf]) -> String {
     let mut blocks = Vec::new();
     for f in files {
-        let Ok(rows) = build_file_map(f) else {
-            continue;
+        let rows = match build_file_map(f) {
+            Ok(rows) => rows,
+            Err(err) => {
+                eprintln!("map build_file_map error for {}: {err}", f.display());
+                continue;
+            }
         };
         if rows.is_empty() {
             continue;

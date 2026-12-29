@@ -120,10 +120,13 @@ fn parse_with_lang(
 }
 
 fn check_complexity(path: &Path, root: Node<'_>, lang: LangKind) -> Result<(), String> {
-    let limit = std::env::var("PATCHER_MAX_COMPLEXITY")
-        .ok()
-        .and_then(|v| v.parse::<usize>().ok())
-        .unwrap_or(15);
+    let limit = match std::env::var("PATCHER_MAX_COMPLEXITY") {
+        Ok(raw) => raw
+            .parse::<usize>()
+            .map_err(|err| format!("Invalid PATCHER_MAX_COMPLEXITY value '{raw}': {err}"))?,
+        Err(std::env::VarError::NotPresent) => 15,
+        Err(err) => return Err(format!("Invalid PATCHER_MAX_COMPLEXITY env var: {err}")),
+    };
     let score =
         max_function_complexity(root, lang).unwrap_or_else(|| ast_branch_score(root, 0, lang));
     (score <= limit).then_some(()).ok_or_else(|| {

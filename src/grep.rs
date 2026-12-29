@@ -21,15 +21,7 @@ fn collect_files(target: &Path, ext_filter: Option<&str>, out: &mut Vec<PathBuf>
         }
         return;
     }
-    let rd = match fs::read_dir(target) {
-        Ok(rd) => rd,
-        Err(err) => {
-            eprintln!("grep read_dir error for {}: {err}", target.display());
-            return;
-        }
-    };
-    let mut entries: Vec<PathBuf> = rd.filter_map(|e| e.ok().map(|x| x.path())).collect();
-    entries.sort();
+    let entries = crate::repo_map::read_sorted_dir_paths(target, "grep");
     for p in entries {
         let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("");
         if matches!(

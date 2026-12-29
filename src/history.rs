@@ -97,12 +97,31 @@ pub fn save_snapshot(
 }
 
 fn latest_snapshot(history_dir: &Path) -> Result<PathBuf, String> {
-    let rd =
-        fs::read_dir(history_dir).map_err(|_| "No patcher history snapshots found".to_string())?;
-    let mut snaps: Vec<PathBuf> = rd
-        .filter_map(|e| e.ok().map(|x| x.path()))
-        .filter(|p| p.extension().and_then(|e| e.to_str()) == Some("log"))
-        .collect();
+    let rd = match fs::read_dir(history_dir) {
+        Ok(rd) => rd,
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
+            return Err("No patcher history snapshots found".to_string());
+        }
+        Err(err) => {
+            return Err(format!(
+                "Failed to read history directory {}: {err}",
+                history_dir.display()
+            ));
+        }
+    };
+    let mut snaps = Vec::new();
+    for entry in rd {
+        let item = entry.map_err(|err| {
+            format!(
+                "Failed to read history entry in {}: {err}",
+                history_dir.display()
+            )
+        })?;
+        let path = item.path();
+        if path.extension().and_then(|e| e.to_str()) == Some("log") {
+            snaps.push(path);
+        }
+    }
     snaps.sort();
     snaps
         .pop()

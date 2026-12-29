@@ -100,7 +100,13 @@ fn find_brace_span(lines: &[&str], start: usize) -> usize {
 }
 
 fn locate_span_ast(path: &Path, owner: Option<&str>, name: &str) -> Option<(usize, usize)> {
-    let entries = crate::build_file_map(path).ok()?;
+    let entries = match crate::build_file_map(path) {
+        Ok(entries) => entries,
+        Err(err) => {
+            eprintln!("inspect build_file_map error for {}: {err}", path.display());
+            return None;
+        }
+    };
     if entries.is_empty() {
         return None;
     }
