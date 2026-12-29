@@ -1,15 +1,23 @@
-pub(crate) fn read_sorted_dir_paths(dir: &Path, label: &str) -> Vec<PathBuf> {
-    let mut entries = Vec::new();
-    for entry in ignore::WalkBuilder::new(dir)
+/// Lists direct children of `dir` sorted by path, optionally applying `.gitignore` and `.tsugiignore`.
+pub fn read_sorted_dir_paths_with_ignore(
+    dir: &Path,
+    label: &str,
+    use_ignore: bool,
+) -> Vec<PathBuf> {
+    let mut builder = ignore::WalkBuilder::new(dir);
+    builder
         .max_depth(Some(1))
         .hidden(false)
-        .git_ignore(false)
-        .git_global(false)
-        .git_exclude(false)
-        .ignore(false)
-        .parents(false)
-        .build()
-    {
+        .git_ignore(use_ignore)
+        .git_global(use_ignore)
+        .git_exclude(use_ignore)
+        .ignore(use_ignore)
+        .parents(use_ignore);
+    if use_ignore {
+        builder.add_custom_ignore_filename(".tsugiignore");
+    }
+    let mut entries = Vec::new();
+    for entry in builder.build() {
         match entry {
             Ok(item) if item.depth() == 1 => entries.push(item.into_path()),
             Ok(_) => {}
@@ -18,6 +26,10 @@ pub(crate) fn read_sorted_dir_paths(dir: &Path, label: &str) -> Vec<PathBuf> {
     }
     entries.sort();
     entries
+}
+
+pub(crate) fn read_sorted_dir_paths(dir: &Path, label: &str) -> Vec<PathBuf> {
+    read_sorted_dir_paths_with_ignore(dir, label, false)
 }
 
 use std::fs;
