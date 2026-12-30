@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.2.1] - 2026-12-30
+
+### Changed
+- Restricted packaged `.crate` contents with an explicit `package.include` allowlist and dropped `package.exclude`.
+
 ## [0.2.0] - 2026-12-30
 
 ### Changed
